@@ -36,3 +36,18 @@ def sha256_file(path: Path | str) -> str:
         for chunk in iter(lambda: handle.read(65536), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+from hybrid_qnn.reproducibility.manifest import (  # noqa: E402
+    collect_package_versions,
+    get_git_provenance,
+    write_run_manifest,
+)
+
+__all__ = [
+    "collect_package_versions",
+    "get_git_provenance",
+    "seed_everything",
+    "sha256_file",
+    "write_run_manifest",
+]
