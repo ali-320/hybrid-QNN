@@ -1,0 +1,26 @@
+# Core scientific & configuration stack (Python 3.11 recommended per Proposal Sec. 6.4)
+numpy>=1.26.4
+pandas>=2.2.2
+scipy>=1.13.0
+scikit-learn>=1.5.0
+xgboost>=2.1.0
+pyyaml>=6.0.1
+matplotlib>=3.9.0
+
+# Cheminformatics & GNN baseline
+rdkit>=2024.3.5
+chembl-webresource-client>=0.10.9
+chemprop>=2.0.0
+
+# Differentiable QML & IBM Quantum hardware validation stack
+torch>=2.3.0
+pennylane>=0.38.0
+pennylane-lightning>=0.38.0
+qiskit>=1.2.0
+qiskit-aer>=0.15.0
+qiskit-ibm-runtime>=0.30.0
+mitiq>=0.39.0
+
+# Testing & code quality
+pytest>=8.2.0
+ruff>=0.6.0

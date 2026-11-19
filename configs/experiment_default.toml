@@ -1,0 +1,104 @@
+# Pre-Registered Experiment Configuration — Hybrid Classical-Quantum Bioactivity Benchmark
+# Single source of truth for Stages 1-6 (see docs/PREREGISTRATION_AND_PROTOCOL.md)
+# Parsed natively via Python 3.11+ standard library `tomllib`.
+
+[project]
+name = "hybrid-qnn-bioactivity"
+institution = "NUST-SEECS"
+primary_seed = 42
+multi_run_seeds = [42, 123, 456]
+
+[targets.egfr]
+chembl_id = "CHEMBL203"
+name = "Epidermal growth factor receptor erbB1"
+activity_types = ["IC50", "EC50"]
+standard_units = ["nM"]
+active_pIC50_threshold = 6.0  # <= 1 uM (literature standard)
+deduplication = "molecule_assay_median"
+
+[targets.sars_cov2_mpro]
+chembl_id = "CHEMBL4523583"
+name = "SARS-CoV-2 3C-like proteinase (Mpro)"
+activity_types = ["IC50", "EC50"]
+standard_units = ["nM"]
+active_pIC50_threshold = 6.0  # Document empirical distribution check at extraction time
+deduplication = "molecule_assay_median"
+
+[splits]
+primary_strategy = "document"   # Prevents assay/publication series leakage
+secondary_strategy = "scaffold" # Bemis-Murcko scaffold generalization check
+
+[splits.ratios]
+train = 0.70
+val = 0.15
+test = 0.15
+
+[splits.imbalance_policy]
+minority_threshold = 0.10
+method = "class_weight"         # Strictly NO synthetic oversampling (SMOTE prohibited)
+
+[featurization]
+morgan_radius = 2               # ECFP4
+morgan_nbits = 2048
+include_rdkit_descriptors = true
+apply_lipinski_ro5 = true
+apply_admet_alerts = true
+
+[feature_selection]
+fit_on_split = "train"          # STRICT INVARIANT: never fit on val or test
+methods = ["pca", "xgboost_importance", "descriptors_top_k"]
+core_qubit_dims = [8, 12, 16]   # Laptop CPU / 4 GB GPU tractable sweeps
+scaling_qubit_dims = [20, 24, 30] # HPC / DGX ceiling (30q ~= 16 GB complex128 statevector)
+
+[quantum]
+framework = "pennylane"
+interface = "torch"
+
+[quantum.simulator_backends]
+dev = "default.qubit"
+cpu_fast = "lightning.qubit"
+gpu = "lightning.gpu"
+hpc = "lightning.kokkos"
+
+[quantum.encodings]
+core = ["angle", "amplitude", "iqp"]
+extended = ["basis", "reuploading"] # Post-G1 defence expansion
+
+[quantum.ablations]
+entanglement_modes = ["linear", "none"] # "none" = Stage 4a Entanglement-OFF control
+n_layers_sweep = [1, 2, 3, 4]
+
+[quantum.training]
+init_strategy = "near_identity" # Barren-plateau mitigation
+batch_size = 32
+max_epochs = 60
+learning_rate = 0.01
+
+[classical_baselines]
+mandatory_models = [
+  "logistic_regression",        # Mandatory sanity control (Bowles 2024; Sheoran 2025)
+  "random_forest",
+  "xgboost",
+  "chemprop",
+]
+feature_views = [
+  "reduced_quantum_matched",    # Exact d features fed to VQC
+  "full_ecfp4_descriptors",     # Quantifies classical dimensionality-compression cost
+]
+
+[evaluation]
+metrics = ["auroc", "f1", "mcc"]
+primary_metric = "auroc"
+train_fractions = [0.10, 0.25, 0.50, 1.00] # Objective O3 sample-efficiency curve
+bootstrap_resamples = 1000
+confidence_level = 0.95
+
+[hardware]
+provider = "ibm_quantum_open_plan"
+preferred_backend = "ibm_kingston" # Confirm live Open Plan Heron/Eagle fleet at run time
+parity_tolerance = 1.0e-6          # Max |<Z>_PennyLane - <Z>_Qiskit| before QPU submission
+require_aer_noise_rehearsal = true
+max_test_molecules_qpu = 200
+shots = 4096
+mitigation_modes = ["none", "zne"]
+fidelity_gap_stretch_goal = 0.10   # |AUROC_sim - AUROC_hw| <= 10%

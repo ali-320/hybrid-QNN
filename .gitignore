@@ -1,0 +1,74 @@
+# Secrets & Credentials (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+*ibm*token*
+*.pem
+*.key
+
+# Python & Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+conda-env/
+
+# Testing, Linting & Coverage
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Jupyter Notebooks Checkpoints
+.ipynb_checkpoints/
+
+# Large Datasets & Unversioned Binary Artifacts
+# (Keep README.md and small JSON manifests/schemas tracked!)
+data/raw/*
+!data/raw/.gitkeep
+data/curated/*
+!data/curated/.gitkeep
+data/features/*
+!data/features/.gitkeep
+artifacts/checkpoints/*
+!artifacts/checkpoints/.gitkeep
+artifacts/runs/*
+!artifacts/runs/.gitkeep
+*.parquet
+*.sdf
+*.mol2
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.h5
+
+# IDE & OS Cruft
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
