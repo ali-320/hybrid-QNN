@@ -39,7 +39,7 @@ Tasks are **not** tied to fixed individual owners; any team member or AI agent m
 | **Stage 1** | `src/hybrid_qnn/ingestion/` | ChEMBL retrieval (`CHEMBL203`, `CHEMBL4523583`), `(molecule, assay)` median pIC50 deduplication, binary thresholding, leakage-free split index generation. |
 | **Stage 2** | `src/hybrid_qnn/featurization/` | RDKit SMILES sanitization, 2048-bit Morgan/ECFP4 fingerprints, physicochemical descriptors, Lipinski RO5 / ADMET filtering. |
 | **Stage 3** | `src/hybrid_qnn/selection/` | Train-only reduction to $d \in [8, 30]$ features (core laptop targets: $8, 12, 16$; HPC ceiling: $30$); L2 normalization helper for amplitude encoding. |
-| **Stage 4** | `src/hybrid_qnn/quantum/` | Feature maps (`angle`, `amplitude`, `iqp`, plus extensible `basis` & `reuploading`), VQC ansatz, PennyLane+PyTorch training loop, barren-plateau-safe initialization. |
+| **Stage 4** | `src/hybrid_qnn/quantum/` | 5 feature maps (`basis`, `angle`, `amplitude`, `iqp`, `reuploading`), VQC ansatz + PyTorch training loop, barren-plateau-safe initialization, and `QSVC` quantum-kernel baseline (`Stage 4b`). |
 | **Stage 4a** | `src/hybrid_qnn/quantum/` | Controlled ablations: `entanglement=True` vs `entanglement=False` and feature-map swap under fixed splits/seeds. |
 | **Stage 5** | `src/hybrid_qnn/baselines/` | Logistic Regression, Random Forest, XGBoost, and ChemProp wrappers trained on identical splits. |
 | **Stage 6** | `src/hybrid_qnn/hardware/` | PennyLane$\leftrightarrow$Qiskit gate/parameter bridge, parity verification (`1e-6`), Aer noise rehearsal, IBM Quantum Runtime execution, ZNE / resilience mitigation ablation. |

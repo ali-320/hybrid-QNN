@@ -50,11 +50,11 @@ Development follows four strict sequencing rules established in our Proposal Def
 
 ---
 
-### Phase 3 (P3) — Quantum Pipeline, Sweeps & Ablations *(Dec 2026 – Mar 2027)*
+### Phase 3 (P3) — Quantum Pipeline, Kernel Comparison, Sweeps & Ablations *(Dec 2026 – Mar 2027)*
 - **Tasks:**
-  1. **P3.1 — Feature Maps & Variational Ansatz (`quantum/`):**
-     - Implement pre-registered **Angle**, **Amplitude** (L2-normalized), and **IQP (`ZZFeatureMap` equivalent)** encodings, plus modular **Basis** and **Data Re-uploading** arms (incorporating G1 panel feedback).
-     - Build shallow, barren-plateau-aware variational ansatzes with near-identity initialization and PyTorch/PennyLane integration (using adjoint differentiation on simulators for training speed, verified against parameter-shift gradients).
+  1. **P3.1 — Five Feature Maps, Variational Ansatz & Quantum Kernel Arm (`quantum/`):**
+     - Implement all five first-class encodings: **Basis**, **Angle**, **Amplitude** (L2-normalized), **IQP (`ZZFeatureMap` equivalent)**, and **Data Re-uploading**.
+     - Build shallow, barren-plateau-aware variational ansatzes (`VQC`) with near-identity initialization + PyTorch/PennyLane integration, alongside a **Quantum Kernel SVM (`QSVC`)** baseline on identical feature maps.
   2. **P3.2 — Simulator Sweeps (`quantum/`):**
      - Run controlled width ($8, 12, 16$ core qubits; up to $24\text{–}30$ on GPU/DGX) and depth sweeps on validation splits.
   3. **P3.3 — Component Ablations (`quantum/` — Objective O5):**
@@ -87,11 +87,16 @@ Development follows four strict sequencing rules established in our Proposal Def
 
 ---
 
-### Phase 6 (P6) — Final Report, Open-Source Release & Open House Demo *(Apr 12 – Apr 16, 2027)*
-- **Milestone Gate:** **G4 Final Submission (April 16, 2027)**
+### Phase 6 (P6) — Final Report, Open-Source Release, Open House & Paper Submission *(Apr 12 – Apr 16+, 2027)*
+- **Milestone Gate:** **G4 Final Submission (April 16, 2027) & IEEE QCE 2027 / arXiv Submission**
 - **Tasks:**
-  - Complete end-to-end reproducibility verification (regenerating all tables from clean checkout).
-  - Finalize FYP thesis report, IEEE QCE / QMI manuscript draft, and interactive screening demo for NUST SEECS Open House.
+  - Complete end-to-end reproducibility verification (regenerating all tables and plots from clean checkout).
+  - Finalize FYP thesis report and interactive screening demo for NUST SEECS Open House.
+  - Execute the **Research Publication Track (`paper/`)**:
+    1. *Nov–Dec 2026:* Lock `IEEEtran` Overleaf template, `paper/references.bib`, storyboard (`paper/STORYBOARD_AND_TABLES.md`), and draft Section III (Methodology).
+    2. *Jan–Feb 2027:* Complete Section II (Related Work + Table I) and multi-seed (`42, 123, 456`) EGFR & Mpro sweeps.
+    3. *Mar 2027:* Populate Section IV (Tables II–III, Figures 2–5) including 3-tier QPU $\pm$ ZNE fidelity results.
+    4. *Apr 2027:* Submit technical benchmark manuscript to **IEEE Quantum Week (QCE 2027)** + upload **arXiv preprint** (`quant-ph`, `cs.LG`, `q-bio.BM`), followed by extended journal track (*Quantum Machine Intelligence* / *Digital Discovery*).
 
 ---
 
@@ -117,5 +122,5 @@ Work is coordinated around decoupled pipeline layers (`docs/ARCHITECTURE_AND_INT
 | **Barren plateaus stall VQC optimization** | Medium | Medium | Restrict core runs to $8\text{–}16$ qubits, shallow circuit depth, near-identity initialization, and local Pauli observables. |
 | **NISQ hardware noise degrades accuracy** | Medium | Medium | Shallow hardware circuits ($8\text{–}12$ qubits), native-gate transpilation with minimal 2Q gates, Qiskit Aer noise rehearsal prior to QPU submission, and ZNE + readout mitigation ablation. |
 | **ChEMBL assay noise or split leakage corrupts evaluation** | Medium | High | Deduplicate by `(molecule, assay)` median $\text{pIC}_{50}$; assign document/scaffold splits *before* any modelling; automated zero-overlap split unit tests; class weighting instead of synthetic oversampling. |
-| **IBM Open Plan QPU quota exhausted or retired backend names** | Low | Medium | Simulator-first policy; confirm active Open Plan backend at run time (e.g., Heron-class `ibm_kingston` replacing retired Eagle `ibm_sherbrooke`/`ibm_brisbane`); batch stratified ~200-molecule hardware test set inside one Runtime session. |
+| **IBM Open Plan QPU quota exhausted or fleet changes** | Low | Medium | Simulator-first policy; confirm active Open Plan backend at run time (e.g., Heron-class `ibm_kingston` or active Eagle/Heron processor); batch stratified ~200-molecule hardware test set inside one Runtime session. |
 | **Framework API churn across semesters** | Medium | Low | Pin Python 3.11 + exact package versions in `requirements.txt`, maintain PennyLane$\leftrightarrow$Qiskit parity unit test (`atol=1e-6`). |

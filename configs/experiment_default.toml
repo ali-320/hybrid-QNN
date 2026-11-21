@@ -46,7 +46,7 @@ apply_admet_alerts = true
 
 [feature_selection]
 fit_on_split = "train"          # STRICT INVARIANT: never fit on val or test
-methods = ["pca", "xgboost_importance", "descriptors_top_k"]
+methods = ["descriptors_plus_pca", "pca", "xgboost_importance", "descriptors_top_k"]
 core_qubit_dims = [8, 12, 16]   # Laptop CPU / 4 GB GPU tractable sweeps
 scaling_qubit_dims = [20, 24, 30] # HPC / DGX ceiling (30q ~= 16 GB complex128 statevector)
 
@@ -61,8 +61,10 @@ gpu = "lightning.gpu"
 hpc = "lightning.kokkos"
 
 [quantum.encodings]
-core = ["angle", "amplitude", "iqp"]
-extended = ["basis", "reuploading"] # Post-G1 defence expansion
+core = ["basis", "angle", "amplitude", "iqp", "reuploading"]
+
+[quantum.paradigms]
+models = ["vqc", "qsvc"]        # Variational circuit + Quantum Kernel SVM comparison
 
 [quantum.ablations]
 entanglement_modes = ["linear", "none"] # "none" = Stage 4a Entanglement-OFF control

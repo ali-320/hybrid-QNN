@@ -22,6 +22,10 @@ def test_foundational_repo_files_remain_intact() -> None:
         "docs/PREREGISTRATION_AND_PROTOCOL.md",
         "docs/ARCHITECTURE_AND_INTERFACES.md",
         "docs/RESEARCH_COLLABORATION.md",
+        "paper/README.md",
+        "paper/STORYBOARD_AND_TABLES.md",
+        "paper/MANUSCRIPT_OUTLINE.md",
+        "paper/references.bib",
     ]
     for rel_path in required_files:
         path = REPO_ROOT / rel_path
@@ -52,8 +56,15 @@ def test_preregistered_config_invariants() -> None:
     )
     assert all(4 <= d <= 30 for d in all_dims)
 
-    # 4. Mandatory quantum encodings & entanglement-off ablation
-    assert {"angle", "amplitude", "iqp"}.issubset(set(cfg["quantum"]["encodings"]["core"]))
+    # 4. Mandatory 5 quantum encodings, VQC + QSVC paradigms & entanglement-off ablation
+    assert set(cfg["quantum"]["encodings"]["core"]) == {
+        "basis",
+        "angle",
+        "amplitude",
+        "iqp",
+        "reuploading",
+    }
+    assert set(cfg["quantum"]["paradigms"]["models"]) == {"vqc", "qsvc"}
     assert "none" in cfg["quantum"]["ablations"]["entanglement_modes"]
 
     # 5. Mandatory 4 classical controls & dual feature views (Dorsey 2024 compression guard)

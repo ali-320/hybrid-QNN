@@ -18,7 +18,7 @@
 ### Why Is This Needed?
 Drug discovery is slow, expensive, and high-risk: bringing a single new drug to market takes **10–15 years**, costs **over US$2 billion**, and suffers a **>90% clinical-trial failure rate**. Virtual screening prunes drug-like chemical space (~$10^{60}$ molecules) before wet-lab synthesis by combining classical drug-likeness filters with machine-learning activity scorers.
 
-Classical feature representations (deterministic bit-string fingerprints such as Morgan/ECFP) struggle to capture subtle 3D electronic-structure similarities that physically drive protein–ligand binding, while physics-based simulations (DFT, docking) are too computationally expensive for large candidate pools. Meanwhile, many existing "quantum drug discovery" demonstrations either stop at running toy physics algorithms (such as VQE on $\text{H}_2$) rather than usable screening pipelines, or report simulator-only quantum ML results without strong classical controls or real-hardware validation.
+Classical feature representations (deterministic bit-string fingerprints such as Morgan/ECFP) struggle to capture subtle 3D electronic-structure similarities that physically drive protein–ligand binding, while physics-based simulations (DFT, docking) are too computationally expensive for large candidate pools. Meanwhile, existing quantum drug-discovery studies often focus either on small-molecule electronic-structure demonstrations (such as VQE on $\text{H}_2$) or on isolated classification/kernel setups where assay leakage, classical dimensionality-compression loss ($2048 \rightarrow d$), encoding/entanglement ablations, and multi-tier noise effects are not jointly deconvolved.
 
 ### How Virtual Screening Is Done Today (Classical Baseline Landscape)
 - **Stage 1 — Pharmacophore / ADMET Pre-Filter:** RDKit descriptors + Lipinski's Rule of Five + Tox21/ADMET filters reduce millions of compounds to thousands. Fast and scalable, but coarse and prone to false negatives.
@@ -28,8 +28,8 @@ Classical feature representations (deterministic bit-string fingerprints such as
 ### How Our Hybrid Classical–Quantum Pipeline Tests Quantum Value
 Crucially, **the coarse pharmacophore/ADMET pre-filter stays classical**—quantum computing is layered only downstream where candidate pools are manageable and information-rich:
 1. **Stage A (Classical Pre-Filter & Reduction):** Curates target-specific bioactivity records from **ChEMBL** for **EGFR (`CHEMBL203`)** and **SARS-CoV-2 Main Protease Mpro (`CHEMBL4523583`)**, assigns leakage-controlled document/scaffold splits *before* modelling, computes **RDKit** 2048-bit Morgan/ECFP4 fingerprints and physicochemical descriptors, applies Lipinski/ADMET filtering, and fits dimensionality reduction ($8\text{–}30$ features) strictly on the training split.
-2. **Stage B (Quantum Scoring, Ablations & Hardware Validation):** Encodes surviving candidates into qubit states (**Angle**, **Amplitude**, and **IQP / ZZ** feature maps, plus extensible **Basis** and **Data Re-uploading** arms) to embed molecular descriptors into a $2^n$-dimensional Hilbert space and trains a **Variational Quantum Classifier (VQC)** in **PennyLane**.
-3. **Simulation + Real Superconducting Hardware:** Full hyperparameter sweeps and component ablations (**entanglement-ON vs. OFF**, **encoding swap**) run on PennyLane simulators (`default.qubit` / `lightning.gpu` / `lightning.kokkos`), benchmarked against **four tuned classical baselines** (**Logistic Regression**, **Random Forest**, **XGBoost**, and **ChemProp**) on identical splits and seeds. Finally, the single best frozen circuit is executed on **IBM Quantum superconducting hardware** (Open Plan) with and without Zero-Noise Extrapolation (ZNE) to measure the simulator-to-hardware fidelity gap $|\text{AUC}_{\text{sim}} - \text{AUC}_{\text{hw}}|$.
+2. **Stage B (Quantum Scoring, Kernel Comparison, Ablations & Hardware Validation):** Encodes surviving candidates across **five standard qubit encoding families** (**Basis**, **Angle**, **Amplitude**, **IQP / ZZ**, and **Data Re-uploading**) to embed molecular descriptors into a $2^n$-dimensional Hilbert space, evaluating both **Variational Quantum Classifiers (VQC)** and **Quantum Kernel SVMs (`QSVC`)** in **PennyLane**.
+3. **Three-Tier Simulation-to-Hardware Fidelity Ladder:** Full hyperparameter sweeps and component ablations (**entanglement-ON vs. OFF**, **5-way encoding swap**, **compression deconvolution**) run on PennyLane simulators (`default.qubit` / `lightning.gpu` / `lightning.kokkos`), benchmarked against **four tuned classical baselines** (**Logistic Regression**, **Random Forest**, **XGBoost**, and **ChemProp**) on identical document and scaffold splits across multiple seeds. Frozen circuits are verified to $\le 10^{-6}$ statevector parity in Qiskit, rehearsed under calibrated **`Qiskit Aer`** device noise, and executed on **IBM Quantum superconducting hardware** (Open Plan) with and without Zero-Noise Extrapolation (ZNE) to measure $|\text{AUC}_{\text{sim}} - \text{AUC}_{\text{hw}}|$.
 
 **Scientific Integrity Commitment:** Following modern QML benchmarking standards (Bowles et al., 2024; Sheoran et al., 2025), all thresholds, splits, controls, and evaluation metrics are pre-registered (`docs/PREREGISTRATION_AND_PROTOCOL.md`). Every outcome—favourable, neutral, or unfavourable to the quantum stage—is reported in full with 95% confidence intervals.
 
@@ -45,26 +45,28 @@ flowchart TD
     end
 
     subgraph Classical ["Stages 2 & 3: Classical Cheminformatics Layer"]
-        C --> D["RDKit Featurization<br/>2048-bit Morgan/ECFP4 + Descriptors<br/>Lipinski RO5 & ADMET Pre-Filter"]
-        D --> E["Train-Only Feature Selection<br/>PCA / Importance Ranking → 8–30 dims"]
+        C --> D["RDKit Featurization<br/>2048-bit Morgan/ECFP4 + 10 Descriptors<br/>Lipinski RO5 & ADMET Pre-Filter"]
+        D --> E["Train-Only Feature Selection<br/>Descriptors + PCA / Importance → 8–30 dims"]
     end
 
-    subgraph Quantum ["Stages 4 & 4a: Quantum Scoring & Ablations (PennyLane)"]
-        E --> F["Qubit Feature Maps<br/>Angle · Amplitude (L2) · IQP<br/>(+ Basis / Re-uploading extensions)"]
-        F --> G["Variational Quantum Classifier (VQC)<br/>Shallow Barren-Plateau-Aware Ansatz"]
-        G --> H["Stage 4a: Component Ablations<br/>Entanglement ON vs. OFF · Encoding Swap"]
+    subgraph Quantum ["Stages 4, 4a & 4b: Quantum Scoring, Kernels & Ablations (PennyLane)"]
+        E --> F["5 Qubit Feature Map Families<br/>Basis · Angle · Amplitude (L2) · IQP · Data Re-uploading"]
+        F --> G["Stage 4: Variational Quantum Classifier (VQC)<br/>Shallow Barren-Plateau-Aware Ansatz"]
+        F --> G2["Stage 4b: Quantum Kernel Baseline (QSVC)<br/>Fidelity Gram Matrix + Tuned SVM"]
+        G --> H["Stage 4a: Component Ablations<br/>Entanglement ON vs. OFF · 5-Encoding Swap"]
     end
 
-    subgraph Controls ["Stage 5: Classical Control Suite"]
-        D --> I["Full-Feature Reference Controls"]
-        E --> J["Identical-Split Classical Baselines<br/>Logistic Regression · Random Forest · XGBoost · ChemProp"]
+    subgraph Controls ["Stage 5: Dual-View Classical Control Suite"]
+        D --> I["Full-Feature Ceiling (2058 dims)<br/>Isolates Classical Compression Drop"]
+        E --> J["Dimension-Matched Baselines (d dims)<br/>Logistic Regression · Random Forest · XGBoost · ChemProp"]
     end
 
-    subgraph Hardware ["Stage 6: Real-QPU Validation (IBM Quantum)"]
-        G --> K["Frozen Best Circuit<br/>PennyLane ↔ Qiskit Parity Check (1e-6)<br/>IBM Quantum QPU ± ZNE Mitigation"]
+    subgraph Hardware ["Stage 6: 3-Tier Fidelity & QPU Validation"]
+        G --> K["Frozen Best Circuit<br/>1. PennyLane ↔ Qiskit Parity (≤ 1e-6)<br/>2. Qiskit Aer Calibrated Noise Rehearsal<br/>3. IBM Quantum QPU ± ZNE & Readout Mitigation"]
     end
 
-    H --> L["Evaluation & Reproducibility Layer<br/>AUROC · F1 · MCC · 95% CIs · Train-Fraction Curves<br/>Simulator-to-Hardware Fidelity Gap |AUC_sim - AUC_hw|"]
+    H --> L["Evaluation, Provenance & Paper Layer<br/>AUROC · F1 · MCC · 95% CIs · Multi-Seed · Train-Fraction Curves<br/>Deconvolved Δ_comp, Δ_quant & |AUC_sim - AUC_hw|"]
+    G2 --> L
     I --> L
     J --> L
     K --> L
@@ -109,8 +111,8 @@ flowchart TD
 | **P2** | Oct 2026 – Feb 2027 | ChEMBL curation, leakage-free splits, RDKit featurization, feature selection, 4 classical baselines | **Baseline Table Freeze** |
 | **P3** | Dec 2026 – Mar 2027 | Multi-encoding VQC sweeps, entanglement & encoding ablations, sample-efficiency curves | **Frozen Circuit Selection** |
 | **P4** | Jan – Mar 2027 | PennyLane$\leftrightarrow$Qiskit parity tests, Aer noise rehearsal, IBM QPU execution $\pm$ ZNE | **G2 Milestone (Mar 31, 2027)** |
-| **P5** | Apr 2027 | External/cross-target validation & *"When Does Quantum Help?"* synthesis | **G3 Milestone (Apr 12, 2027)** |
-| **P6** | Apr 2027 | Final thesis report, open-source reproducibility audit, Open House demo & paper release | **G4 Milestone (Apr 16, 2027)** |
+| **P5** | Apr 2027 | Cross-target generalization (EGFR + Mpro) & *"When Does Quantum Help?"* regime synthesis | **G3 Milestone (Apr 12, 2027)** |
+| **P6** | Apr 2027 | Final thesis report, open-source reproducibility audit, Open House demo, **IEEE QCE 2027 + arXiv preprint submission** | **G4 Milestone (Apr 16, 2027)** |
 
 ---
 
@@ -127,10 +129,15 @@ flowchart TD
 ├── configs/
 │   └── experiment_default.toml        # Pre-registered seeds, targets, thresholds & sweep parameters
 ├── docs/
-│   ├── PROJECT_PLAN.md                # Detailed P1–P6 execution plan, handoffs & risk register
+│   ├── PROJECT_PLAN.md                # Detailed P1–P6 execution plan, publication track & risk register
 │   ├── PREREGISTRATION_AND_PROTOCOL.md # Pre-registered scientific protocol, metrics & ethics policy
 │   ├── ARCHITECTURE_AND_INTERFACES.md # Stage 1–6 data contracts, schemas & reproducibility manifest
 │   └── RESEARCH_COLLABORATION.md      # Brief for external researchers, advisors & grant reviewers
+├── paper/
+│   ├── README.md                      # Venue roadmap, manual writing workflow & reviewer checklist
+│   ├── STORYBOARD_AND_TABLES.md       # Exact specification for Tables I–III and Figures 1–5
+│   ├── MANUSCRIPT_OUTLINE.md          # Section-by-section IEEEtran outline & mathematical definitions
+│   └── references.bib                 # Verified BibTeX bibliography ready for Overleaf
 ├── src/hybrid_qnn/                    # Modular Python package aligned with pipeline stages
 │   ├── ingestion/                     # Stage 1: ChEMBL retrieval, deduplication & split assignment
 │   ├── featurization/                 # Stage 2: RDKit Morgan/ECFP4, descriptors & Lipinski/ADMET
@@ -201,6 +208,7 @@ pytest
 
 ## 9. Documentation Index & Licensing
 
+- **Research Paper & Publication Blueprint:** [`paper/README.md`](paper/README.md) · [`paper/STORYBOARD_AND_TABLES.md`](paper/STORYBOARD_AND_TABLES.md) · [`paper/MANUSCRIPT_OUTLINE.md`](paper/MANUSCRIPT_OUTLINE.md)
 - **Master Plan & Milestones:** [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md)
 - **Pre-Registered Scientific Protocol & Ethics:** [`docs/PREREGISTRATION_AND_PROTOCOL.md`](docs/PREREGISTRATION_AND_PROTOCOL.md)
 - **Stage Interfaces & Artifact Contracts:** [`docs/ARCHITECTURE_AND_INTERFACES.md`](docs/ARCHITECTURE_AND_INTERFACES.md)

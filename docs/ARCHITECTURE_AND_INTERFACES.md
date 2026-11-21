@@ -19,15 +19,16 @@ data/features/<target>_full_features.npz + metadata JSON
 data/features/<target>_selected_d<k>.npz
      │
      ├────────────────────────────────────────────┐
-     ▼  Stages 4 & 4a: src/hybrid_qnn/quantum/    ▼  Stage 5: src/hybrid_qnn/baselines/
-artifacts/checkpoints/vqc_<run_id>.json         artifacts/runs/classical_<run_id>.json
+     ▼  Stages 4, 4a & 4b: src/hybrid_qnn/quantum/ ▼  Stage 5: src/hybrid_qnn/baselines/
+artifacts/checkpoints/{vqc,qsvc}_<run_id>.json  artifacts/runs/classical_<run_id>.json
      │                                            │
      ▼  Stage 6: src/hybrid_qnn/hardware/         │
+   (1e-6 Parity -> Qiskit Aer Noise -> IBM QPU)   │
 artifacts/runs/qpu_<run_id>.json                  │
      │                                            │
      └────────────────────┬───────────────────────┘
-                          ▼  Evaluation & Reproducibility: src/hybrid_qnn/evaluation/
-                    artifacts/tables/benchmark_summary.csv + run_manifest.json
+                          ▼  Evaluation, Provenance & Paper Layer (`evaluation/`, `paper/`)
+                    artifacts/tables/benchmark_summary.csv + plots/*.pdf + run_manifest.json
 ```
 
 ---

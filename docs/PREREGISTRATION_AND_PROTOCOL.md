@@ -15,9 +15,9 @@ For a given protein target (**EGFR** or **SARS-CoV-2 Mpro**) and candidate molec
 3. How predictions change across ideal simulation, calibrated noisy simulation, and real superconducting quantum hardware with and without error mitigation.
 
 ### Accurate Literature Positioning
-Prior drug-related QML studies include simulator-only VQC/kernel pipelines (Dorsey et al., 2024; QKDTI, 2025; Q²SAR, 2025–26), hardware quantum-kernel ADME-Tox classification (Bhatia et al., 2023), analog neutral-atom toxicity feature extraction (Kipu Quantum, 2026), and generative priors (Vakili et al., 2025), alongside general-purpose QML benchmarking critiques (Bowles, Ahmed & Schuld, 2024; Sheoran et al., 2025).
+Prior molecular QML studies span ADME-Tox quantum-kernel classification on superconducting devices (Bhatia et al., 2023), autoencoder-compressed antimalarial VQCs (Dorsey et al., 2024), drug–target interaction kernels (QKDTI, 2025), multi-kernel kinase QSAR (Q²SAR, 2025–26), neutral-atom feature extraction for toxicity (Kipu Quantum, 2026), and generative molecular priors (Vakili et al., 2025), alongside general-purpose QML benchmarking critiques (Bowles, Ahmed & Schuld, 2024; Sheoran et al., 2025).
 
-**Our Specific Contribution:** The first controlled, open-source benchmark of a **trained variational quantum classifier** for **target-specific protein bioactivity** (`EGFR`, `SARS-CoV-2 Mpro`) combining leakage-controlled splits, tuned classical baselines (including mandatory Logistic Regression), multi-encoding & entanglement ablations, sample-efficiency curves, and a mitigated vs. unmitigated simulator-to-hardware fidelity-gap analysis on superconducting QPUs.
+**Our Specific Contribution:** A pre-registered, open-source benchmark of **variational (`VQC`) and kernel (`QSVC`) quantum classifiers** for **target-specific protein bioactivity** (`EGFR`, `SARS-CoV-2 Mpro`) that jointly combines leakage-controlled document and scaffold splits, explicit deconvolution of classical compression loss vs. quantum expressibility, five encoding families + entanglement ablations, sample-efficiency learning curves, and a three-tier simulator $\rightarrow$ calibrated Aer noise $\rightarrow$ mitigated/unmitigated superconducting QPU fidelity analysis.
 
 ---
 
@@ -60,20 +60,17 @@ Prior drug-related QML studies include simulator-only VQC/kernel pipelines (Dors
 
 ---
 
-## 4. Quantum Model & Ablation Protocol (Stages 4 & 4a)
+## 4. Quantum Model, Kernel Comparison & Ablation Protocol (Stages 4, 4a & 4b)
 
-1. **Feature-Map Ablation Arms:**
-   - **Core Proposal Arms (Mandatory):**
-     1. `angle`: Single-qubit rotation embedding (`RX`/`RY` per feature; shallowest depth, most NISQ-resilient).
-     2. `amplitude`: State-preparation into $2^n$ amplitudes ($\lceil\log_2 d\rceil$ qubits; compact width, deep circuit—primarily simulator arm).
-     3. `iqp`: Instantaneous Quantum Polynomial embedding (`H` + diagonal `Z` and pairwise `ZZ` interactions; equivalent to Qiskit `ZZFeatureMap`).
-   - **Extended Post-G1 Arms (Supported by Harness):**
-     4. `basis`: Computational basis encoding (`X` gates on binary fingerprint bits).
-     5. `reuploading`: Interleaved data encoding and trainable variational layers ($L$ repetitions; Fourier-expressive shallow width).
-2. **Variational Ansatz & Training:**
-   - Shallow hardware-efficient / strongly entangling layers ($L \in \{1, 2, 3, 4\}$) with barren-plateau-aware near-identity parameter initialization.
-   - Single-qubit Pauli-$Z$ expectation readout mapped to binary cross-entropy loss (with class weights when required).
-   - Simulator training uses PennyLane + PyTorch (`adjoint` differentiation for sweep speed, cross-checked against `parameter-shift` gradients).
+1. **Five First-Class Feature-Map Arms (`Stage 4`):**
+   1. `basis`: Computational basis encoding (`X` gates on thresholded binary features).
+   2. `angle`: Single-qubit rotation embedding (`RX`/`RY` per feature; shallowest depth, most NISQ-resilient).
+   3. `amplitude`: State-preparation into $2^n$ amplitudes ($\lceil\log_2 d\rceil$ qubits; compact width, deep circuit).
+   4. `iqp`: Instantaneous Quantum Polynomial embedding (`H` + diagonal `Z` and pairwise `ZZ` interactions; equivalent to Qiskit `ZZFeatureMap`).
+   5. `reuploading`: Interleaved data encoding and trainable variational layers ($L$ repetitions; Fourier-expressive shallow width).
+2. **Variational Ansatz (`VQC`) & Quantum Kernel Baseline (`QSVC` — Stage 4b):**
+   - **VQC:** Shallow hardware-efficient / strongly entangling layers ($L \in \{1, 2, 3, 4\}$) with barren-plateau-aware near-identity parameter initialization, single-qubit Pauli-$Z$ expectation readout, and PennyLane + PyTorch training (`adjoint` cross-checked against `parameter-shift`).
+   - **QSVC:** Fidelity quantum kernel $K(\mathbf{x}_i, \mathbf{x}_j) = |\langle \phi(\mathbf{x}_i) | \phi(\mathbf{x}_j) \rangle|^2$ constructed from the identical feature maps and paired with validation-tuned soft-margin SVM—directly comparing variational vs. kernel QML paradigms.
 3. **Entanglement Ablation (Stage 4a):**
    - Compare `entanglement="linear" / "ring"` (**Entanglement-ON**) against `entanglement="none"` (**Entanglement-OFF**, removing all two-qubit gates on identical splits, seeds, and single-qubit gate layouts) to isolate $\Delta\text{AUROC}_{\text{entanglement}}$.
 
@@ -95,7 +92,7 @@ All classical controls must be hyperparameter-tuned on the identical `val` split
 1. **Parity Gate (Blocker):** Automated unit test must verify $|\langle Z \rangle_{\text{PennyLane}} - \langle Z \rangle_{\text{Qiskit}}| \le 10^{-6}$ on statevector simulators for the frozen parameter vector before any QPU call.
 2. **Noise Rehearsal:** Evaluate frozen circuit on `Qiskit Aer` using calibration noise models from the target IBM Quantum backend (`ideal_sim` vs. `noisy_sim`).
 3. **One-Time Frozen Circuit QPU Execution:**
-   - Target an active **IBM Quantum Open Plan** superconducting processor confirmed at run time (e.g., Heron-class `ibm_kingston` or active Eagle/Heron device; note that proposal examples `ibm_sherbrooke` and `ibm_brisbane` were retired in late 2025).
+   - Target an active **IBM Quantum Open Plan** superconducting processor confirmed at run time (e.g., Heron-class `ibm_kingston` or active Open Plan Eagle/Heron backend).
    - Budget discipline: Batch stratified test subset ($\sim 200$ molecules, $8\text{–}12$ qubits, shallow transpiled depth, $\le 4{,}096\text{–}10{,}000$ shots) inside Open Plan limits ($10\text{ min / 28 days} + 180\text{-min}$ opt-in promotion).
    - Record full provenance: backend name, execution timestamp, qubit T1/T2/readout/2Q gate error calibration snapshot, transpiled circuit depth, and 2Q gate count.
 4. **Error Mitigation Ablation:**
