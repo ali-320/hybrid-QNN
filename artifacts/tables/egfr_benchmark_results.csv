@@ -1,0 +1,16 @@
+paradigm,model,feature_view,encoding,entanglement,params,auroc,auroc_ci_low,auroc_ci_high,f1,mcc
+Classical,Logistic Regression,Full (2058 dims),—,—,2059,0.9442,0.8966,0.9809,0.85,0.7332
+Classical,Logistic Regression,Matched (d=8),—,—,9,0.877,0.7933,0.9473,0.8293,0.6838
+Classical,Random Forest,Full (2058 dims),—,—,4702,0.9196,0.8563,0.9699,0.8571,0.7276
+Classical,Random Forest,Matched (d=8),—,—,5106,0.8584,0.7731,0.938,0.8471,0.7044
+Classical,XGBoost / GBDT,Full (2058 dims),—,—,800,0.9357,0.8751,0.9786,0.8293,0.6838
+Classical,XGBoost / GBDT,Matched (d=8),—,—,800,0.8718,0.7919,0.9428,0.85,0.7332
+Quantum Kernel,QSVC (ANGLE),Matched (d=8),angle,kernel_overlap,78,0.8817,0.799,0.9494,0.7912,0.5728
+Quantum Kernel,QSVC (IQP),Matched (d=8),iqp,kernel_overlap,82,0.8558,0.7668,0.9323,0.6719,0.1836
+Variational QNN,"VQC (basis, Linear CNOT)",Matched (d=8),basis,linear,34,0.2677,0.1657,0.381,0.6825,0.2399
+Variational QNN,"VQC (angle, Linear CNOT)",Matched (d=8),angle,linear,34,0.8385,0.7427,0.9146,0.764,0.5244
+Variational QNN,"VQC (angle, None (Ablation))",Matched (d=8),angle,none,34,0.7054,0.5939,0.8054,0.6726,0.2139
+Variational QNN,"VQC (amplitude, Linear CNOT)",Matched (d=8),amplitude,linear,14,0.8605,0.7736,0.9372,0.8471,0.7044
+Variational QNN,"VQC (iqp, Linear CNOT)",Matched (d=8),iqp,linear,34,0.7274,0.6203,0.8282,0.6957,0.3687
+Variational QNN,"VQC (iqp, None (Ablation))",Matched (d=8),iqp,none,34,0.7486,0.6486,0.848,0.7129,0.3673
+Variational QNN,"VQC (reuploading, Linear CNOT)",Matched (d=8),reuploading,linear,34,0.7628,0.6591,0.8611,0.72,0.3878

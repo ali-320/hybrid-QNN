@@ -11,6 +11,12 @@ import numpy as np
 from hybrid_qnn.quantum.circuits import (
     SUPPORTED_ENCODINGS,
     SUPPORTED_ENTANGLEMENTS,
+    _GATE_H,
+    _apply_cnot,
+    _apply_single_qubit_gate,
+    _gate_ry,
+    _gate_rz,
+    build_encoding_ops,
     build_vqc_tape,
     count_two_qubit_gates,
     expectation_pauli_z,
@@ -92,13 +98,71 @@ class VariationalQuantumClassifier:
         sv = simulate_statevector(tape, self.n_qubits_)
         return expectation_pauli_z(sv, wire=0, n_qubits=self.n_qubits_)
 
-    def parameter_shift_gradients(self, x: np.ndarray, weights: np.ndarray | None = None) -> tuple[float, np.ndarray]:
+    def _ansatz_batch_expectation_z0(self, psi_batch: np.ndarray, weights: np.ndarray) -> np.ndarray:
+        """Vectorized batch ansatz forward pass over `(B, 2**n_qubits)` encoded states."""
+        assert self.n_qubits_ is not None
+        n_q = self.n_qubits_
+        bsz = psi_batch.shape[0]
+        tens = psi_batch.reshape((bsz,) + (2,) * n_q).copy()
+
+        for layer in range(self.n_layers):
+            for j in range(n_q):
+                ry = _gate_ry(float(weights[layer, j, 0]))
+                rz = _gate_rz(float(weights[layer, j, 1]))
+                comb = rz @ ry  # Fuse RY -> RZ on same wire into one 2x2 unitary!
+                tens = np.moveaxis(np.tensordot(comb, tens, axes=([1], [j + 1])), 0, j + 1)
+
+            if self.entanglement != "none" and n_q >= 2:
+                pairs = [(j, j + 1) for j in range(n_q - 1)]
+                if self.entanglement == "ring" and n_q > 2:
+                    pairs.append((n_q - 1, 0))
+                for c, t in pairs:
+                    idx0 = [slice(None)] * (n_q + 1)
+                    idx1 = [slice(None)] * (n_q + 1)
+                    idx0[c + 1], idx0[t + 1] = 1, 0
+                    idx1[c + 1], idx1[t + 1] = 1, 1
+                    tmp = tens[tuple(idx0)].copy()
+                    tens[tuple(idx0)] = tens[tuple(idx1)]
+                    tens[tuple(idx1)] = tmp
+
+        probs = (np.abs(tens) ** 2).reshape(bsz, 2, -1)
+        p0 = np.sum(probs[:, 0, :], axis=1)
+        p1 = np.sum(probs[:, 1, :], axis=1)
+        return p0 - p1
+
+    def parameter_shift_gradients(
+        self,
+        x: np.ndarray,
+        weights: np.ndarray | None = None,
+        cached_encoded_state: np.ndarray | None = None,
+    ) -> tuple[float, np.ndarray]:
         """Return `(<Z_0>, d<Z_0>/d_weights)` using the exact `pi/2` Parameter-Shift Rule."""
+        assert self.n_qubits_ is not None
         w = (self.weights_ if weights is None else weights).copy()  # type: ignore[union-attr]
-        exp_val = self.expectation_z0(x, w)
         grads = np.zeros_like(w)
         shift = math.pi / 2.0
 
+        if self.encoding != "reuploading":
+            psi_enc = (
+                cached_encoded_state
+                if cached_encoded_state is not None
+                else simulate_statevector(build_encoding_ops(self.encoding, x, self.n_qubits_), self.n_qubits_)
+            )
+            psi_b = psi_enc[np.newaxis, :]
+            exp_val = float(self._ansatz_batch_expectation_z0(psi_b, w)[0])
+            flat_w = w.ravel()
+            flat_g = grads.ravel()
+            for idx in range(flat_w.size):
+                orig = flat_w[idx]
+                flat_w[idx] = orig + shift
+                plus = float(self._ansatz_batch_expectation_z0(psi_b, w)[0])
+                flat_w[idx] = orig - shift
+                minus = float(self._ansatz_batch_expectation_z0(psi_b, w)[0])
+                flat_w[idx] = orig
+                flat_g[idx] = 0.5 * (plus - minus)
+            return exp_val, grads
+
+        exp_val = self.expectation_z0(x, w)
         flat_w = w.ravel()
         flat_g = grads.ravel()
         for idx in range(flat_w.size):
@@ -136,41 +200,76 @@ class VariationalQuantumClassifier:
         n_samples = len(X)
         w_size = self.weights_.size
 
+        # Pre-cache input statevectors `|phi(x_i)>` once across all epochs when encoding is static!
+        cached_states: np.ndarray | None = None
+        if self.encoding != "reuploading":
+            assert self.n_qubits_ is not None
+            cached_states = np.zeros((n_samples, 1 << self.n_qubits_), dtype=np.complex128)
+            for idx_s in range(n_samples):
+                cached_states[idx_s] = simulate_statevector(
+                    build_encoding_ops(self.encoding, X[idx_s], self.n_qubits_),
+                    self.n_qubits_,
+                )
+
         for _epoch in range(self.max_epochs):
             perm = rng.permutation(n_samples)
             epoch_loss = 0.0
 
             for start in range(0, n_samples, self.batch_size):
                 batch_idx = perm[start : start + self.batch_size]
-                grad_accum = np.zeros_like(theta_vec)
                 w_curr = theta_vec[:w_size].reshape(self.weights_.shape)
                 s_curr = float(theta_vec[w_size])
                 b_curr = float(theta_vec[w_size + 1])
 
-                for i in batch_idx:
-                    yi = float(y[i])
-                    sample_weight = 1.0
-                    if class_weights is not None:
-                        sample_weight = float(class_weights.get(int(yi), 1.0))
-
-                    exp_z, d_exp_dw = self.parameter_shift_gradients(X[i], w_curr)
-                    logit = s_curr * exp_z + b_curr
-                    prob = float(_sigmoid(logit))
-                    prob_clipped = min(max(prob, 1e-7), 1.0 - 1e-7)
-                    epoch_loss += -sample_weight * (
-                        yi * math.log(prob_clipped) + (1.0 - yi) * math.log(1.0 - prob_clipped)
+                if cached_states is not None:
+                    psi_sub = cached_states[batch_idx]
+                    yb = y[batch_idx]
+                    sw = (
+                        np.array([float(class_weights.get(int(v), 1.0)) for v in yb])
+                        if class_weights is not None
+                        else np.ones(len(yb), dtype=np.float64)
                     )
+                    exp_z_b = self._ansatz_batch_expectation_z0(psi_sub, w_curr)
+                    logits_b = s_curr * exp_z_b + b_curr
+                    probs_b = np.asarray(_sigmoid(logits_b), dtype=np.float64)
+                    p_clip = np.clip(probs_b, 1e-7, 1.0 - 1e-7)
+                    epoch_loss += float(np.sum(-sw * (yb * np.log(p_clip) + (1.0 - yb) * np.log(1.0 - p_clip))))
 
-                    # Chain rule: dL/d(logit) = (prob - y) * sample_weight
-                    d_logit = (prob - yi) * sample_weight
-                    grad_w = d_logit * s_curr * d_exp_dw.ravel()
-                    grad_s = d_logit * exp_z
-                    grad_b = d_logit
-                    grad_accum[:w_size] += grad_w
-                    grad_accum[w_size] += grad_s
-                    grad_accum[w_size + 1] += grad_b
+                    d_logits = (probs_b - yb) * sw  # shape (B,)
+                    shift = math.pi / 2.0
+                    flat_w = w_curr.ravel()
+                    grad_w_vec = np.zeros(w_size, dtype=np.float64)
+                    for k_idx in range(w_size):
+                        orig = flat_w[k_idx]
+                        flat_w[k_idx] = orig + shift
+                        e_plus = self._ansatz_batch_expectation_z0(psi_sub, w_curr)
+                        flat_w[k_idx] = orig - shift
+                        e_minus = self._ansatz_batch_expectation_z0(psi_sub, w_curr)
+                        flat_w[k_idx] = orig
+                        d_exp_dk = 0.5 * (e_plus - e_minus)
+                        grad_w_vec[k_idx] = float(np.mean(d_logits * s_curr * d_exp_dk))
 
-                grad_accum /= float(len(batch_idx))
+                    grad_accum = np.zeros_like(theta_vec)
+                    grad_accum[:w_size] = grad_w_vec
+                    grad_accum[w_size] = float(np.mean(d_logits * exp_z_b))
+                    grad_accum[w_size + 1] = float(np.mean(d_logits))
+                else:
+                    grad_accum = np.zeros_like(theta_vec)
+                    for i in batch_idx:
+                        yi = float(y[i])
+                        sample_weight = float(class_weights.get(int(yi), 1.0)) if class_weights is not None else 1.0
+                        exp_z, d_exp_dw = self.parameter_shift_gradients(X[i], w_curr)
+                        logit = s_curr * exp_z + b_curr
+                        prob = float(_sigmoid(logit))
+                        prob_clipped = min(max(prob, 1e-7), 1.0 - 1e-7)
+                        epoch_loss += -sample_weight * (
+                            yi * math.log(prob_clipped) + (1.0 - yi) * math.log(1.0 - prob_clipped)
+                        )
+                        d_logit = (prob - yi) * sample_weight
+                        grad_accum[:w_size] += d_logit * s_curr * d_exp_dw.ravel()
+                        grad_accum[w_size] += d_logit * exp_z
+                        grad_accum[w_size + 1] += d_logit
+                    grad_accum /= float(len(batch_idx))
                 step += 1
                 m = beta1 * m + (1.0 - beta1) * grad_accum
                 v = beta2 * v + (1.0 - beta2) * (grad_accum**2)
@@ -181,8 +280,21 @@ class VariationalQuantumClassifier:
             self.loss_history_.append(round(epoch_loss / float(n_samples), 6))
 
         self.weights_ = theta_vec[:w_size].reshape(self.weights_.shape)
-        self.scale_ = float(theta_vec[w_size])
-        self.bias_ = float(theta_vec[w_size + 1])
+        # Exact convex 2-parameter logistic calibration of `(scale_, bias_)` strictly on `X_train`
+        if len(np.unique(y)) >= 2:
+            from sklearn.linear_model import LogisticRegression
+
+            if cached_states is not None:
+                exp_train = self._ansatz_batch_expectation_z0(cached_states, self.weights_)
+            else:
+                exp_train = np.array([self.expectation_z0(row, self.weights_) for row in X], dtype=np.float64)
+            head = LogisticRegression(C=10.0, class_weight=class_weights, random_state=self.seed)
+            head.fit(exp_train.reshape(-1, 1), y.astype(np.int64))
+            self.scale_ = float(head.coef_[0, 0])
+            self.bias_ = float(head.intercept_[0])
+        else:
+            self.scale_ = float(theta_vec[w_size])
+            self.bias_ = float(theta_vec[w_size + 1])
         return self
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
