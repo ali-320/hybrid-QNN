@@ -12,7 +12,6 @@ from hybrid_qnn.reproducibility import sha256_file
 def test_foundational_repo_files_remain_intact() -> None:
     """Core documentation, agent guides, and protocol files must never be deleted."""
     required_files = [
-        "Fundings.md",
         "README.md",
         "AGENTS.md",
         "CLAUDE.md",

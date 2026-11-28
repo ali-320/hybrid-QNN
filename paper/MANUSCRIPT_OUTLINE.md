@@ -29,7 +29,7 @@ Use this blueprint to draft each section manually in Overleaf (`\documentclass[c
 
 ## II. Background & Related Work (~1.25 Pages)
 - **II-A. Classical Virtual Screening & Molecular Representations:** Morgan/ECFP fingerprints (Rogers & Hahn, 2010), physicochemical descriptors, gradient-boosted trees (XGBoost), and message-passing GNNs (ChemProp; Heid et al., 2024).
-- **II-B. Quantum Machine Learning in Drug Discovery:** Contrast ADME-Tox quantum kernels (Bhatia et al., 2023), autoencoder-compressed antimalarial VQCs (Dorsey et al., 2024), DTI kernels (QKDTI, 2025), multi-kernel kinase QSAR (Q²SAR, 2025–26), generative priors (Vakili et al., 2025), and neutral-atom feature extraction (Kipu, 2026).
+- **II-B. Quantum Machine Learning in Drug Discovery:** Contrast ADME-Tox quantum kernels (Bhatia et al., 2023), autoencoder-compressed antimalarial VQCs (Dorsey et al., 2024), DTI kernels (QKDTI, 2025), scaffold-split 10-target simulator potency benchmarks confounded by asymmetric classical/quantum feature dimensions (Garg & Garg, 2026), DYRK1A multi-kernel and QPU projected-representation QSAR (Giraldo et al., 2025; Giraldo et al., 2026), generative priors (Vakili et al., 2025), and neutral-atom feature extraction (Kipu, 2026).
 - **II-C. Rigorous QML Benchmarking, Barren Plateaus & Error Mitigation:** Bowles et al. (2024), Sheoran et al. (2025), barren plateaus (McClean et al., 2018), Fourier expressibility of data re-uploading (Pérez-Salinas et al., 2020; Schuld et al., 2021), and ZNE.
 - **Insert Table I.**
 

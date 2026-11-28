@@ -17,7 +17,7 @@ Thank you for reviewing **`ali-320/hybrid-QNN`**. This brief provides external r
 
 | Community Gap (2023–2026 Literature) | How `hybrid-QNN` Addresses It |
 | :--- | :--- |
-| **Fragmented Controls Across Prior Molecular QML Studies:** Existing studies examine specific pieces in isolation—ADME-Tox quantum kernels (Bhatia et al., 2023), autoencoder-compressed antimalarial VQCs (Dorsey et al., 2024), DTI kernels (QKDTI, 2025), kinase multi-kernels (Q²SAR, 2025–26), or analog toxicity features (Kipu Quantum, 2026)—making it difficult to separate data-split leakage, dimensionality-compression loss, variational vs. kernel choice, and hardware noise. | Benchmarks **both trained `VQC` and `QSVC`** on **target-specific protein bioactivity** across **5 encoding families** against **Logistic Regression, Random Forest, XGBoost, and ChemProp (D-MPNN)** on identical leakage-controlled splits, followed by 3-tier superconducting QPU validation. |
+| **Fragmented Controls Across Prior Molecular QML Studies:** Existing studies examine specific pieces in isolation—ADME-Tox quantum kernels (Bhatia et al., 2023), autoencoder-compressed antimalarial VQCs (Dorsey et al., 2024), DTI kernels (QKDTI, 2025), simulator-only 10-target scaffold benchmarks with asymmetric 40–75D classical vs. 6–10D quantum inputs (Garg & Garg, 2026), DYRK1A multi-kernels and unmitigated QPU feature vectors (Giraldo et al., 2025; Giraldo et al., 2026), or analog toxicity features (Kipu Quantum, 2026)—making it difficult to separate data-split leakage, dimensionality-compression loss, variational vs. kernel choice, and hardware noise. | Benchmarks **both trained `VQC` and `QSVC`** on **target-specific protein bioactivity** (`EGFR`, `SARS-CoV-2 Mpro`) across **5 encoding families** (answering Garg & Garg 2026's call for amplitude encoding and matched-$d$ controls) against **Logistic Regression, Random Forest, XGBoost, and ChemProp (D-MPNN)** on identical document/scaffold splits, followed by 3-tier superconducting QPU ($\pm$ ZNE) validation. |
 | **General QML Benchmarks Lack Molecular Structure & QPU Runs:** Bowles, Ahmed & Schuld (2024) and Sheoran et al. (2025) established rigorous evaluation standards (tuned LR controls, entanglement-off ablations, honest loss reporting) on generic tabular data in simulation. | Applies the full post-2024 benchmarking protocol directly to cheminformatics bioactivity data, adding **ideal-sim $\rightarrow$ noisy-sim $\rightarrow$ real-QPU ($\pm$ ZNE)** fidelity tracking. |
 | **Dimensionality Compression Confounds Quantum Evaluations:** Compressing 1024/2048-bit ECFP vectors to $\le 30$ qubits degraded classical accuracy from 0.84 to 0.63 and VQC to 0.50 in Dorsey et al. (2024). | Explicitly separates **classical compression cost** (2048-bit vs. $d$-dim classical baselines) from **quantum classifier effect** ($d$-dim classical vs. $d$-dim VQC). |
 
@@ -51,10 +51,10 @@ To maintain strict scientific focus and ethical compliance:
 
 ## 5. Research Team & Supervision Contacts
 
-| Name | Affiliation | Contact |
-| :--- | :--- | :--- |
-| **Dr. Hashir Moheed Kiani** *(Advisor / Supervisor)* | SEECS, NUST | *Via SEECS Faculty Office* |
-| **Maajid Maqbool** *(Co-Advisor)* | SEECS, NUST | *Via SEECS* |
-| **Muhammad Hassan Ali** | BESE, SEECS, NUST | `mhali.bese23seecs@seecs.edu.pk` |
-| **Faisal Iqbal** | BESE, SEECS, NUST | `fiqbal.bese23seecs@seecs.edu.pk` |
-| **Abdul Hadi Asad** | BESE, SEECS, NUST | `ajamil.bese23seecs@seecs.edu.pk` |
+| Name                                                 | Affiliation       | Contact                           |
+| :--------------------------------------------------- | :---------------- | :-------------------------------- |
+| **Dr. Hashir Moheed Kiani** *(Advisor / Supervisor)* | SEECS, NUST       | *Via SEECS Faculty Office*        |
+| **Maajid Maqbool** *(Co-Advisor)*                    | SEECS, NUST       | *Via SEECS*                       |
+| **Muhammad Hassan Ali**                              | BESE, SEECS, NUST | `mhali.bese23seecs@seecs.edu.pk`  |
+| **Faisal Iqbal**                                     | BESE, SEECS, NUST | `fiqbal.bese23seecs@seecs.edu.pk` |
+| **Abdul Hadi Asad**                                  | BESE, SEECS, NUST | `ajamil.bese23seecs@seecs.edu.pk` |

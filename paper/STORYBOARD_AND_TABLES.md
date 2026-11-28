@@ -15,8 +15,9 @@ Every experiment in `src/hybrid_qnn/` maps directly to one of the **3 Tables** a
   3. Bowles, Ahmed & Schuld (2024) — 160 Generic Datasets, 12 QML Models
   4. Pallavi et al. / QKDTI (2025) — DTI (DAVIS/KIBA), Quantum Kernel SVM
   5. Sheoran et al. (2025) — Generic Tabular Benchmarks, QSVM/QkNN/VQC
-  6. Giraldo et al. / Q²SAR (2025–26) — DYRK1A Kinase, QMKL-SVM
-  7. **This Work (`hybrid-QNN`)** — **ChEMBL EGFR (`CHEMBL203`) & SARS-CoV-2 Mpro (`CHEMBL4523583`)**, **VQC + QSVC**, **5 Encodings**, **Document + Scaffold Splits**, **LR + RF + XGB + ChemProp**, **Yes**, **Yes**, **3-Tier Sim $\rightarrow$ Aer $\rightarrow$ IBM QPU $\pm$ ZNE**.
+  6. Garg & Garg (2026) — 10 ChEMBL/BindingDB Targets (Scaffold Splits, Sim-Only, Asymmetric Dims)
+  7. Giraldo et al. / Q²SAR & EME-QPU (2025–26) — DYRK1A Kinase, QMKL-SVM & QPU Projected Vectors (`ibm_boston`, Unmitigated)
+  8. **This Work (`hybrid-QNN`)** — **ChEMBL EGFR (`CHEMBL203`) & SARS-CoV-2 Mpro (`CHEMBL4523583`)**, **VQC + QSVC**, **5 Encodings**, **Document + Scaffold Splits**, **LR + RF + XGB + ChemProp**, **Yes**, **Yes**, **3-Tier Sim $\rightarrow$ Aer $\rightarrow$ IBM QPU $\pm$ ZNE**.
 
 ---
 

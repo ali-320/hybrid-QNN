@@ -1,11 +1,11 @@
 {
-  "run_id": "20261121T115813Z_577fb9eb",
-  "timestamp_utc": "2026-11-21T11:58:13.203130+00:00",
+  "run_id": "20261128T162704Z_02708904",
+  "timestamp_utc": "2026-11-28T16:27:04.160704+00:00",
   "stage": "end_to_end_egfr_benchmark",
   "seed": 42,
   "config_path": "C:\\Users\\HP\\Desktop\\FYP\\coding\\configs\\experiment_default.toml",
   "config_sha256": "b0757c2452b4cacf26d33dd72146304ce3239b41c788563e9f578d41b4a93700",
-  "git_commit_sha": "64344ed26dc9d9abed4a51837dead323db32f0c6",
+  "git_commit_sha": "760304c2878426bd9aadd13790c72b932d0084f2",
   "git_dirty": true,
   "python_version": "3.11.9",
   "platform": "Windows-10-10.0.26200-SP0",
@@ -27,15 +27,15 @@
   "metrics": {
     "deconvolution_vs_lr": {
       "compression_loss_auroc": 0.0672,
-      "quantum_delta_matched_auroc": -0.0372,
-      "end_to_end_delta_auroc": -0.1044
+      "quantum_delta_matched_auroc": -0.0362,
+      "end_to_end_delta_auroc": -0.1034
     },
-    "parity_max_abs_diff": 3.3306690738754696e-16,
+    "parity_max_abs_diff": 2.7755575615628914e-16,
     "fidelity_gap": {
-      "auroc_gap_unmitigated": 0.0,
-      "auroc_gap_zne_mitigated": 0.0005,
-      "expectation_mae_unmitigated": 0.04087,
-      "expectation_mae_zne_mitigated": 0.01257,
+      "auroc_gap_unmitigated": 0.0005,
+      "auroc_gap_zne_mitigated": 0.0031,
+      "expectation_mae_unmitigated": 0.04367,
+      "expectation_mae_zne_mitigated": 0.01655,
       "meets_10pct_stretch_goal": true
     }
   },

@@ -6,11 +6,11 @@ This directory contains the complete blueprint, figure/table storyboard, mathema
 
 ## 1. Target Publication Venues & Strategy
 
-| Track | Venue | Format & Scope | Timing / Strategy |
-| :--- | :--- | :--- | :--- |
-| **Primary Conference** | **IEEE Quantum Week (IEEE QCE 2027)** — *Quantum Machine Learning & Applications Track* (or *QuBench Workshop*) | 6–10 pages, two-column `IEEEtran` LaTeX | Target April 2027 submission cycle (aligned with FYP Phase P6 / G4). |
-| **Open Preprint** | **arXiv** (`quant-ph`, cross-listed to `cs.LG` and `q-bio.BM`) | Same `IEEEtran` LaTeX source + Zenodo code DOI | Upload simultaneously at conference submission to timestamp priority and provide a citable link for collaborators and evaluators. |
-| **Extended Journal Track** | ***Quantum Machine Intelligence* (Springer)**, ***Digital Discovery* (RSC)**, or ***J. Chem. Inf. Model.* (ACS)** | Extended journal article (full cross-target ablations + multi-backend noise analysis) | Rolling submission following G4 completion (May–August 2027). |
+| Track                      | Venue                                                                                                             | Format & Scope                                                                        | Timing / Strategy                                                                                                                 |
+| :------------------------- | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary Conference**     | **IEEE Quantum Week (IEEE QCE 2027)** — *Quantum Machine Learning & Applications Track* (or *QuBench Workshop*)   | 6–10 pages, two-column `IEEEtran` LaTeX                                               | Target April 2027 submission cycle (aligned with FYP Phase P6 / G4).                                                              |
+| **Open Preprint**          | **arXiv** (`quant-ph`, cross-listed to `cs.LG` and `q-bio.BM`)                                                    | Same `IEEEtran` LaTeX source + Zenodo code DOI                                        | Upload simultaneously at conference submission to timestamp priority and provide a citable link for collaborators and evaluators. |
+| **Extended Journal Track** | ***Quantum Machine Intelligence* (Springer)**, ***Digital Discovery* (RSC)**, or ***J. Chem. Inf. Model.* (ACS)** | Extended journal article (full cross-target ablations + multi-backend noise analysis) | Rolling submission following G4 completion (May–August 2027).                                                                     |
 
 ---
 
@@ -42,7 +42,7 @@ Never write an empirical systems/QML paper linearly from Title to Conclusion. Fo
 3. **Step 3 — Draft Section III: Methodology & Experimental Protocol ([`MANUSCRIPT_OUTLINE.md`](MANUSCRIPT_OUTLINE.md)):**
    - Write Section III manually while Phases P2–P3 run. Because curation thresholds, split rules, unitary feature maps, ansatzes, and parity tolerances are pre-registered in `configs/experiment_default.toml`, 90% of Section III can be written and polished months before final QPU runs.
 4. **Step 4 — Draft Section II: Background & Related Work + Table I:**
-   - Read the core literature (Dorsey 2024, Bhatia 2023, QKDTI 2025, Q²SAR 2025–26, Kipu 2026, Vakili 2025, Bowles 2024, Sheoran 2025, Pérez-Salinas 2020, Schuld 2021) and synthesize them thematically, ending with **Table I**.
+   - Read the core literature (Dorsey 2024, Bhatia 2023, QKDTI 2025, Garg & Garg 2026, Giraldo et al. 2025–2026, Kipu 2026, Vakili 2025, Bowles 2024, Sheoran 2025, Pérez-Salinas 2020, Schuld 2021) and synthesize them thematically, ending with **Table I**.
 5. **Step 5 — Populate Section IV: Experimental Results (Script-Generated Only):**
    - Export `.csv` / `.tex` summary tables and vector PDF plots (`.pdf`, 300+ DPI, colorblind-safe palette) directly from `artifacts/runs/` manifests. Zero manual number transcription.
 6. **Step 6 — Draft Section V: Discussion (*"When Does Quantum Help?"*) & Threats to Validity:**
@@ -56,7 +56,7 @@ Never write an empirical systems/QML paper linearly from Title to Conclusion. Fo
 
 Before submitting to IEEE QCE or arXiv, verify every box:
 
-- [ ] **Prior Art Complete:** Bhatia et al. (2023), Dorsey et al. (2024), QKDTI (2025), Q²SAR (2025–26), Vakili et al. (2025), Bowles et al. (2024), and Sheoran et al. (2025) are accurately cited and contrasted in Table I.
+- [ ] **Prior Art Complete:** Bhatia et al. (2023), Dorsey et al. (2024), QKDTI (2025), Garg & Garg (2026), Giraldo et al. (2025–2026), Vakili et al. (2025), Bowles et al. (2024), and Sheoran et al. (2025) are accurately cited and contrasted in Table I.
 - [ ] **No Overclaiming:** Manuscript makes zero unsupported claims of universal quantum advantage or clinical deployment readiness.
 - [ ] **Multi-Seed & CI Reporting:** All headline metrics report mean/median across seeds `[42, 123, 456]` and/or 95% stratified bootstrap confidence intervals.
 - [ ] **Compression Deconvolved:** Classical baselines are shown on *both* full ($2048+$) features and matched $d$-qubit features.

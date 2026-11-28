@@ -104,12 +104,12 @@ Development follows four strict sequencing rules established in our Proposal Def
 
 Work is coordinated around decoupled pipeline layers (`docs/ARCHITECTURE_AND_INTERFACES.md`) so anyone can contribute to any layer without blocking parallel tasks:
 
-| Pipeline Layer | Packages (`src/hybrid_qnn/`) | Upstream Input | Downstream Handoff Artifact |
-| :--- | :--- | :--- | :--- |
-| **Classical Data & Controls** | `ingestion/`, `featurization/`, `selection/`, `baselines/` | Raw ChEMBL API records & `experiment_default.toml` | Curated tables, locked `train/val/test` split indices, full & $d$-dim feature matrices, frozen classical baseline metrics |
-| **Quantum Modeling & Ablations** | `quantum/` | Locked $d$-dim feature matrices & `experiment_default.toml` | Trained VQC checkpoints, encoding & entanglement ablation logs |
-| **Hardware Validation** | `hardware/` | Frozen VQC checkpoint & stratified test split | Parity-verified Qiskit circuits, Aer noise rehearsal logs, QPU $\pm$ ZNE execution & calibration snapshots |
-| **Evaluation & Provenance** | `evaluation/`, `reproducibility/` | Classical, simulator, ablation, and QPU prediction files | Sample-efficiency curves, 95% CI benchmark tables, fidelity-gap tables, `run_manifest.json` |
+| Pipeline Layer                   | Packages (`src/hybrid_qnn/`)                               | Upstream Input                                              | Downstream Handoff Artifact                                                                                               |
+| :------------------------------- | :--------------------------------------------------------- | :---------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| **Classical Data & Controls**    | `ingestion/`, `featurization/`, `selection/`, `baselines/` | Raw ChEMBL API records & `experiment_default.toml`          | Curated tables, locked `train/val/test` split indices, full & $d$-dim feature matrices, frozen classical baseline metrics |
+| **Quantum Modeling & Ablations** | `quantum/`                                                 | Locked $d$-dim feature matrices & `experiment_default.toml` | Trained VQC checkpoints, encoding & entanglement ablation logs                                                            |
+| **Hardware Validation**          | `hardware/`                                                | Frozen VQC checkpoint & stratified test split               | Parity-verified Qiskit circuits, Aer noise rehearsal logs, QPU $\pm$ ZNE execution & calibration snapshots                |
+| **Evaluation & Provenance**      | `evaluation/`, `reproducibility/`                          | Classical, simulator, ablation, and QPU prediction files    | Sample-efficiency curves, 95% CI benchmark tables, fidelity-gap tables, `run_manifest.json`                               |
 
 ---
 

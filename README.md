@@ -105,14 +105,14 @@ flowchart TD
 
 ## 5. Project Roadmap & Defence Gates
 
-| Phase | Window | Focus | Milestone Gate |
-| :--- | :--- | :--- | :--- |
-| **P1** | Oct 2026 | Proposal defence, interactive 3D architecture, initial ChEMBL & VQC prototype | **G1 Defence** *(Completed)* |
-| **P2** | Oct 2026 – Feb 2027 | ChEMBL curation, leakage-free splits, RDKit featurization, feature selection, 4 classical baselines | **Baseline Table Freeze** |
-| **P3** | Dec 2026 – Mar 2027 | Multi-encoding VQC sweeps, entanglement & encoding ablations, sample-efficiency curves | **Frozen Circuit Selection** |
-| **P4** | Jan – Mar 2027 | PennyLane$\leftrightarrow$Qiskit parity tests, Aer noise rehearsal, IBM QPU execution $\pm$ ZNE | **G2 Milestone (Mar 31, 2027)** |
-| **P5** | Apr 2027 | Cross-target generalization (EGFR + Mpro) & *"When Does Quantum Help?"* regime synthesis | **G3 Milestone (Apr 12, 2027)** |
-| **P6** | Apr 2027 | Final thesis report, open-source reproducibility audit, Open House demo, **IEEE QCE 2027 + arXiv preprint submission** | **G4 Milestone (Apr 16, 2027)** |
+| Phase  | Window              | Focus                                                                                                                  | Milestone Gate                  |
+| :----- | :------------------ | :--------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
+| **P1** | Oct 2026            | Proposal defence, interactive 3D architecture, initial ChEMBL & VQC prototype                                          | **G1 Defence** *(Completed)*    |
+| **P2** | Oct 2026 – Feb 2027 | ChEMBL curation, leakage-free splits, RDKit featurization, feature selection, 4 classical baselines                    | **Baseline Table Freeze**       |
+| **P3** | Dec 2026 – Mar 2027 | Multi-encoding VQC sweeps, entanglement & encoding ablations, sample-efficiency curves                                 | **Frozen Circuit Selection**    |
+| **P4** | Jan – Mar 2027      | PennyLane$\leftrightarrow$Qiskit parity tests, Aer noise rehearsal, IBM QPU execution $\pm$ ZNE                        | **G2 Milestone (Mar 31, 2027)** |
+| **P5** | Apr 2027            | Cross-target generalization (EGFR + Mpro) & *"When Does Quantum Help?"* regime synthesis                               | **G3 Milestone (Apr 12, 2027)** |
+| **P6** | Apr 2027            | Final thesis report, open-source reproducibility audit, Open House demo, **IEEE QCE 2027 + arXiv preprint submission** | **G4 Milestone (Apr 16, 2027)** |
 
 ---
 
@@ -184,25 +184,26 @@ pytest
 1. Dorsey, M. A. et al. (2024). *Near-Term Quantum Classification Algorithms Applied to Antimalarial Drug Discovery.* J. Chem. Inf. Model., 64(15), 5922–5930. [PMC11338495](https://pmc.ncbi.nlm.nih.gov/articles/PMC11338495/)
 2. Bhatia, A. S., Saggi, M. K., & Kais, S. (2023). *Quantum Machine Learning Predicting ADME-Tox Properties in Drug Discovery.* J. Chem. Inf. Model., 63(21), 6476–6486. [PDF](https://www.chem.purdue.edu/kais/research/bhatia-et-al-2023-quantum-machine-learning-predicting-adme-tox-properties-in-drug-discovery.pdf)
 3. Pallavi, G., Altalbe, A., & Kumar, R. P. (2025). *QKDTI: A quantum kernel based machine learning model for drug target interaction prediction.* Scientific Reports, 15, 27103. [DOI](https://www.nature.com/articles/s41598-025-07303-z)
-4. Giraldo, A. et al. (2025–2026). *Q²SAR: A quantum multiple kernel learning approach for drug discovery.* [arXiv:2506.14920](https://arxiv.org/abs/2506.14920)
-5. Bowles, J., Ahmed, S., & Schuld, M. (2024). *Better than classical? The subtle art of benchmarking quantum machine learning models.* [arXiv:2403.07059](https://arxiv.org/abs/2403.07059)
-6. Sheoran, S. K., Yadav, V., & Sheoran, R. K. (2025). *Robust evaluation of classical and quantum machine learning under noise, imbalance, feature reduction and explainability.* Scientific Reports, 15, 45714. [DOI](https://doi.org/10.1038/s41598-025-28412-9)
-7. Liang, Z. et al. (2024). *Synergizing quantum techniques with machine learning for drug discovery.* [PMC11682165](https://europepmc.org/articles/pmc11682165)
-8. Zhou, Y. et al. (2026). *Quantum-machine-assisted drug discovery.* npj Drug Discovery. [DOI](https://www.nature.com/articles/s44386-025-00033-2)
-9. *Quantum Machine Learning for Drug Discovery: Taxonomy, Research Challenges, and the Road Ahead* (2025). [ACM DOI](https://dl.acm.org/doi/10.1145/3785660)
-10. *Quantum Machine Learning: Variational Classifiers, Quantum Kernels, and Hybrid Architectures* (2025). [ResearchGate](https://www.researchgate.net/publication/396702894)
+4. Garg, S., & Garg, S. (2026). *Benchmarking Classical and Quantum Machine Learning for Potency Prediction across Ten Therapeutically Relevant Targets.* ACS Medicinal Chemistry Letters, 17(8), 1736–1743. [PMC13488102](https://pmc.ncbi.nlm.nih.gov/articles/PMC13488102/) · [DOI](https://doi.org/10.1021/acsmedchemlett.5c00724)
+5. Giraldo, A. et al. (2025–2026). *Q²SAR: A quantum multiple kernel learning approach for drug discovery* ([arXiv:2506.14920](https://arxiv.org/abs/2506.14920)) & *Quantum-Enhanced QSAR for DYRK1A: Evaluating Complementary and Utility QPU-Derived Molecular Representations* ([arXiv:2611.14179](https://arxiv.org/abs/2611.14179)).
+6. Bowles, J., Ahmed, S., & Schuld, M. (2024). *Better than classical? The subtle art of benchmarking quantum machine learning models.* [arXiv:2403.07059](https://arxiv.org/abs/2403.07059)
+7. Sheoran, S. K., Yadav, V., & Sheoran, R. K. (2025). *Robust evaluation of classical and quantum machine learning under noise, imbalance, feature reduction and explainability.* Scientific Reports, 15, 45714. [DOI](https://doi.org/10.1038/s41598-025-28412-9)
+8. Liang, Z. et al. (2024). *Synergizing quantum techniques with machine learning for drug discovery.* [PMC11682165](https://europepmc.org/articles/pmc11682165)
+9. Zhou, Y. et al. (2026). *Quantum-machine-assisted drug discovery.* npj Drug Discovery. [DOI](https://www.nature.com/articles/s44386-025-00033-2)
+10. *Quantum Machine Learning for Drug Discovery: Taxonomy, Research Challenges, and the Road Ahead* (2025). [ACM DOI](https://dl.acm.org/doi/10.1145/3785660)
+11. *Quantum Machine Learning: Variational Classifiers, Quantum Kernels, and Hybrid Architectures* (2025). [ResearchGate](https://www.researchgate.net/publication/396702894)
 
 ### B. Core Toolkits & Classical Baselines
-11. Bergholm, V. et al. *PennyLane: Automatic differentiation of hybrid quantum-classical computations.* [pennylane.ai](https://pennylane.ai/topics/quantum-machine-learning/)
-12. Javadi-Abhari, A. et al. (2024). *Quantum computing with Qiskit.* [arXiv:2405.08810](https://arxiv.org/abs/2405.08810) · [Qiskit Ecosystem](https://qiskit.org/ecosystem/machine-learning/)
-13. *RDKit: Open-Source Cheminformatics Software.* [rdkit.org](https://www.rdkit.org/)
-14. Rogers, D., & Hahn, M. (2010). *Extended-Connectivity Fingerprints (Morgan / ECFP).* J. Chem. Inf. Model., 50(5), 742–754. [DOI](https://pubs.acs.org/doi/10.1021/ci100050t)
-15. Chen, T., & Guestrin, C. (2016). *XGBoost: A Scalable Tree Boosting System.* KDD '16, 785–794. [DOI](https://dl.acm.org/doi/10.1145/2939672.2939785)
-16. Heid, E. et al. (2024). *Chemprop: A Machine Learning Package for Chemical Property Prediction.* J. Chem. Inf. Model., 64(1), 9–17. [DOI](https://pubs.acs.org/doi/10.1021/acs.jcim.3c01250)
-17. Zdrazil, B. et al. (2024). *The ChEMBL Database in 2023.* Nucleic Acids Research, 52(D1), D1180–D1192. [DOI](https://doi.org/10.1093/nar/gkad1004)
+12. Bergholm, V. et al. *PennyLane: Automatic differentiation of hybrid quantum-classical computations.* [pennylane.ai](https://pennylane.ai/topics/quantum-machine-learning/)
+13. Javadi-Abhari, A. et al. (2024). *Quantum computing with Qiskit.* [arXiv:2405.08810](https://arxiv.org/abs/2405.08810) · [Qiskit Ecosystem](https://qiskit.org/ecosystem/machine-learning/)
+14. *RDKit: Open-Source Cheminformatics Software.* [rdkit.org](https://www.rdkit.org/)
+15. Rogers, D., & Hahn, M. (2010). *Extended-Connectivity Fingerprints (Morgan / ECFP).* J. Chem. Inf. Model., 50(5), 742–754. [DOI](https://pubs.acs.org/doi/10.1021/ci100050t)
+16. Chen, T., & Guestrin, C. (2016). *XGBoost: A Scalable Tree Boosting System.* KDD '16, 785–794. [DOI](https://dl.acm.org/doi/10.1145/2939672.2939785)
+17. Heid, E. et al. (2024). *Chemprop: A Machine Learning Package for Chemical Property Prediction.* J. Chem. Inf. Model., 64(1), 9–17. [DOI](https://pubs.acs.org/doi/10.1021/acs.jcim.3c01250)
+18. Zdrazil, B. et al. (2024). *The ChEMBL Database in 2023.* Nucleic Acids Research, 52(D1), D1180–D1192. [DOI](https://doi.org/10.1093/nar/gkad1004)
 
 ### C. Industry Context & Hybrid Quantum-Pharma Initiatives
-18. [Qubit Pharmaceuticals — ATLAS Platform](https://www.qubit-pharmaceuticals.com/) · [IBM Quantum × Cleveland Clinic](https://www.ibm.com/quantum/blog/cleveland-clinic-protein-qcsc) · [Google Quantum AI × Boehringer Ingelheim](https://blog.google/innovation-and-ai/technology/research/google-willow-quantum-chip/) · [Menten AI](https://www.dwavequantum.com/media/exqjbloj/dwave_menten-ai_case_story_v10.pdf) · [ProteinQure](https://www.proteinqure.com/)
+19. [Qubit Pharmaceuticals — ATLAS Platform](https://www.qubit-pharmaceuticals.com/) · [IBM Quantum × Cleveland Clinic](https://www.ibm.com/quantum/blog/cleveland-clinic-protein-qcsc) · [Google Quantum AI × Boehringer Ingelheim](https://blog.google/innovation-and-ai/technology/research/google-willow-quantum-chip/) · [Menten AI](https://www.dwavequantum.com/media/exqjbloj/dwave_menten-ai_case_story_v10.pdf) · [ProteinQure](https://www.proteinqure.com/)
 
 ---
 

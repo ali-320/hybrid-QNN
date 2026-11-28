@@ -24,12 +24,12 @@ def create_grouped_splits(
     threshold_pIC50: float = 6.0,
     output_json_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Partition molecules into `train / val / test` without splitting groups across folds.
+    """Partition molecules into `train / val / test` without splitting groups across .
 
     Uses seeded greedy stratified group assignment so:
       1. Zero `molecule_chembl_id` overlap across splits,
       2. Zero `doc_id` (for `document`) or `scaffold_smiles` (for `scaffold`) overlap, and
-      3. Positive class ratios remain balanced across `train`, `val`, and `test`.
+      3. Positive class ratios remain balanced across `train`, `val`, and `test`.folds
     """
     if split_strategy == "document":
         group_col = "doc_id"

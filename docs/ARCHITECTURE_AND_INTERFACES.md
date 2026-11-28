@@ -43,7 +43,7 @@ artifacts/runs/qpu_<run_id>.json                  │
      - `canonical_smiles` (`str`, RDKit-sanitized canonical SMILES)
      - `pIC50_median` (`float`, median $-\log_{10}(\text{IC}_{50}\text{ [M]})$)
      - `label` (`int`, `1` if active above pre-registered cutoff else `0`)
-     - `doc_id` (`str` or `int`, primary ChEMBL document ID for leakage auditing)
+	     - `doc_id` (`str` or `in1`t`, primary ChEMBL document ID for leakage auditing)
      - `scaffold_smiles` (`str`, Bemis–Murcko scaffold SMILES)
      - `n_measurements` (`int`, count of raw records aggregated)
 

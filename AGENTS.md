@@ -2,7 +2,7 @@
 
 This repository (`ali-320/hybrid-QNN`) is an **agent-assisted, multi-contributor research codebase** for the NUST SEECS Final Year Project: **Quantum-Aided Drug Discovery (A Hybrid Classical–Quantum Classifier for Molecular Bioactivity)**.
 
-Every AI coding agent (Claude Code, OpenCode, Cursor, Codex, GitHub Copilot, Windsurf) and human contributor **must** preserve the repository integrity, stage interface contracts, and pre-registered scientific rules below.
+	Every AI coding agent (Claude Code, OpenCode, Cursor, Codex, GitHub Copilot, Windsurf) and human contributor **must** preserve the repository integrity, stage interface contracts, and pre-registered scientific rules below.
 
 ---
 
