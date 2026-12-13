@@ -1,0 +1,69 @@
+flowchart LR
+    %% System Context and Use Case Diagram
+    subgraph Users["Human Actors"]
+        Researcher["👤 Cheminformatics Researcher<br/>/ FYP Student"]
+        Evaluator["🎓 Academic Evaluator<br/>/ Grading Panel"]
+    end
+
+    subgraph External["External Services & Hardware"]
+        ChEMBL["🌐 ChEMBL REST API<br/>(EMBL-EBI)"]
+        IBMQ["⚛️ IBM Quantum Heron QPU<br/>(ibm_kingston via Runtime)"]
+    end
+
+    subgraph System["hybrid_qnn Benchmarking System Boundary"]
+        subgraph Stage1["Stage 1: Ingestion & Curation"]
+            UC01(["UC01: Query & Cache Bioactivity"])
+            UC02(["UC02: Clean SMILES & Median Dedup"])
+            UC03(["UC03: Group Split: Doc / Scaffold"])
+        end
+
+        subgraph Stage23["Stages 2 & 3: Featurization & Selection"]
+            UC04(["UC04: Generate ECFP4 & Descriptors"])
+            UC05(["UC05: Train-Only Reduction (PCA+Rank)"])
+        end
+
+        subgraph Stage45["Stages 4 & 5: Modeling & Ablations"]
+            UC06(["UC06: Train 5-Map VQC (Param-Shift)"])
+            UC07(["UC07: Exact Quantum Kernel QSVC"])
+            UC08(["UC08: Matched d-D & Full Classical Baselines"])
+            UC09(["UC09: Entanglement & Encoding Ablations"])
+        end
+
+        subgraph Stage6["Stage 6: Hardware, Noise & Evaluation"]
+            UC10(["UC10: PL-Qiskit Parity Check"])
+            UC11(["UC11: Kraus Noise & ZNE Rehearsal"])
+            UC12(["UC12: Guarded Dispatch to IBM QPU"])
+            UC13(["UC13: Bootstrap CIs & SHA-256 Manifest"])
+        end
+    end
+
+    Researcher --> UC01
+    Researcher --> UC02
+    Researcher --> UC03
+    Researcher --> UC04
+    Researcher --> UC05
+    Researcher --> UC06
+    Researcher --> UC07
+    Researcher --> UC08
+    Researcher --> UC09
+    Researcher --> UC10
+    Researcher --> UC11
+    Researcher --> UC12
+
+    Evaluator --> UC13
+    Evaluator --> UC09
+    Evaluator --> UC10
+
+    UC01 -.->|HTTPS REST| ChEMBL
+    UC12 -.->|Qiskit Runtime| IBMQ
+
+    UC01 --> UC02 --> UC03
+    UC04 --> UC05
+    UC05 --> UC06
+    UC05 --> UC07
+    UC04 --> UC08
+    UC05 --> UC08
+    UC06 --> UC10 --> UC11 --> UC12
+    UC08 --> UC13
+    UC06 --> UC13
+    UC07 --> UC13

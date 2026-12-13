@@ -1,0 +1,286 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{seecs_report}
+
+\begin{document}
+
+\maketitlesheet
+  {System Design Specification (SDS)}
+  {FYDP-I Mid Defense}
+
+\setupheaders{System Design Specification (SDS)}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Architectural Overview}
+
+\subsection{Design Principles}
+The \texttt{hybrid\_qnn} codebase is designed around four practical software engineering rules so three team members can work on classical cheminformatics, quantum circuits, and hardware validation without breaking each other's work:
+
+\begin{enumerate}
+  \item \textbf{File-based stage boundaries:} Every stage writes clean CSV, compressed NumPy (\texttt{.npz}), or JSON files rather than passing mutable state through long notebooks.
+  \item \textbf{Split before transform:} Publication (\texttt{doc\_id}) and scaffold splits are locked in Stage 1 before any feature scaling or dimensionality reduction occurs in Stage 3.
+  \item \textbf{Shared elementary gate tape:} Quantum circuits are represented as simple tuples of native gates (\texttt{H}, \texttt{X}, \texttt{RX}, \texttt{RY}, \texttt{RZ}, \texttt{CNOT}, \texttt{STATE\_PREP}) so NumPy, PennyLane, and Qiskit run the exact same mathematical operations.
+  \item \textbf{Simulator-first hardware isolation:} Training and sweeps run strictly on local or GPU simulators. Only a single frozen JSON checkpoint that passes statevector parity verification can enter the Qiskit hardware module.
+\end{enumerate}
+
+\subsection{Pipeline Data Flow}
+Figure~\ref{fig:pipeline} shows the end-to-end architecture. After Stages 1 to 3 curate molecules and fit feature reduction strictly on the training split, execution branches into three parallel tracks on the exact same split indices: full 2058-feature classical models, reduced $d$-feature classical models, and $d$-feature quantum classifiers (\texttt{VQC} and \texttt{QSVC}).
+
+\begin{figure}[H]
+\centering
+\vspace{6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    stage/.style={draw=ink, fill=diagramfill, rounded corners=2pt, minimum width=3.6cm, minimum height=1.15cm, align=center, line width=0.55pt},
+    track/.style={draw=ink, fill=white, rounded corners=2pt, minimum width=4.1cm, minimum height=1.2cm, align=center, line width=0.6pt},
+    eval/.style={draw=ink, fill=diagramfill, rounded corners=2pt, minimum width=13.7cm, minimum height=1.05cm, align=center, line width=0.65pt},
+    arr/.style={-Stealth, line width=0.6pt, color=ink}
+]
+  % Top pipeline row
+  \node[stage] (s1) at (-4.8, 2.85) {\textbf{Stage 1: Ingestion}\\Curate \& group split};
+  \node[stage] (s2) at (0.0, 2.85) {\textbf{Stage 2: Featurize}\\ECFP4 + 10 descriptors};
+  \node[stage] (s3) at (4.8, 2.85) {\textbf{Stage 3: Selection}\\Train-only PCA / rank};
+
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+
+  % Parallel evaluation tracks with clear 0.7cm horizontal separation
+  \node[track] (cfull) at (-4.8, 0.7) {\textbf{Stage 5a: Full Classical}\\LR, RF, XGBoost (2058-D)};
+  \node[track] (cmatch) at (0.0, 0.7) {\textbf{Stage 5b: Matched Classical}\\LR, RF, XGBoost ($d$-D)};
+  \node[track] (qml) at (4.8, 0.7) {\textbf{Stage 4: Quantum}\\5-map VQC, QSVC \& ablations};
+
+  \node[track, minimum width=4.4cm] (hw) at (4.8, -1.05) {\textbf{Stage 6: Hardware \& ZNE}\\$10^{-6}$ parity $\to$ Heron noise / QPU};
+
+  \draw[arr] (s2.south) -- ++(0,-0.38) -| (cfull.north);
+  \draw[arr] (s3.south) -- ++(0,-0.38) -| (cmatch.north);
+  \draw[arr] (s3.south) -- ++(0,-0.38) -| (qml.north);
+  \draw[arr] (qml.south) -- (hw.north);
+
+  % Bottom evaluation
+  \node[eval] (ev) at (0.0, -2.65) {\textbf{Evaluation \& Provenance (\texttt{evaluation/}, \texttt{reproducibility/})}\\{\footnotesize AUROC, F1, MCC $\cdot$ 95\% bootstrap CIs $\cdot$ Compression drop $\Delta_{\text{comp}}$ vs.\ quantum delta $\Delta_{\text{quant}}$}};
+
+  \draw[arr] (cfull.south) -- (cfull.south |- ev.north);
+  \draw[arr] (cmatch.south) -- (cmatch.south |- ev.north);
+  \draw[arr] (hw.south) -- (hw.south |- ev.north);
+\end{tikzpicture}%
+}
+\vspace{2pt}
+\caption{Six-stage hybrid pipeline with dual-view classical controls.}
+\label{fig:pipeline}
+\end{figure}
+
+Comparing the two classical tracks alongside the quantum track separates feature-compression loss from classifier capability:
+\begin{equation}
+  \Delta_{\text{comp}} = \text{AUROC}_{\text{cls}}(2058) - \text{AUROC}_{\text{cls}}(d), \qquad
+  \Delta_{\text{quant}} = \text{AUROC}_{\text{qml}}(d) - \text{AUROC}_{\text{cls}}(d).
+\end{equation}
+
+% ============================================================================
+\section{Package and Module Decomposition}
+
+All source code lives under \texttt{coding/src/hybrid\_qnn/} and is organized into eight small subpackages with one-way dependencies (Table~\ref{tab:mods}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Package structure of \texttt{src/hybrid\_qnn/}.}
+\label{tab:mods}
+\begin{tabularx}{\textwidth}{L{4.15cm} Y}
+\toprule
+\textbf{Subpackage / Module} & \textbf{Responsibility} \\
+\midrule
+\path{ingestion/chembl_client.py} & Paginated ChEMBL REST client, local JSON cache, and 35-row offline EGFR fixture. \\
+\path{ingestion/curation.py} & SMILES sanitization, $\text{pIC}_{50}$ conversion, two-tier median deduplication, and Murcko scaffolds. \\
+\path{ingestion/splits.py} & Seeded greedy group bin-packing (\texttt{doc\_id} or scaffold) and zero-leakage assertions. \\
+\path{featurization/molecular.py} & 2048-bit ECFP4 fingerprints, 10 continuous descriptors, and Lipinski Rule-of-Five flags. \\
+\path{selection/reducer.py} & Train-only \texttt{StandardScaler}, \texttt{descriptors\_plus\_pca}, $[0,\pi]$ scaling, and unit-$L_2$ vectors. \\
+\path{quantum/circuits.py} & \texttt{GateOp} dataclass, five encoding builders, CNOT entanglement topologies, and statevector engine. \\
+\path{quantum/vqc.py} & \texttt{VariationalQuantumClassifier} with cached-state $\pi/2$ parameter-shift gradients and Adam. \\
+\path{quantum/qsvc.py} & \texttt{QuantumKernelClassifier} computing exact fidelity Gram matrices $K_{ij} = |\langle\phi(x_i)|\phi(x_j)\rangle|^2$. \\
+\path{baselines/classical.py} & Validation-tuned Logistic Regression, Random Forest, and XGBoost/GBDT on full and $d$ views. \\
+\path{hardware/parity_and_noise.py} & Qiskit little-endian translator, $10^{-6}$ parity gate, Kraus density-matrix noise, and ZNE folding. \\
+\path{hardware/qpu_runtime.py} & Quota-guarded Qiskit Runtime \texttt{EstimatorV2} wrapper for frozen checkpoints. \\
+\path{evaluation/} \& \path{reproducibility/} & Stratified bootstrap CIs, train-fraction curves, SHA-256 config hashing, and \texttt{run\_manifest.json}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Core Classes and Algorithms}
+
+\subsection{Key Data Structures and Estimator Classes}
+Figure~\ref{fig:classes} shows the four main classes in the quantum and hardware layers. Pipeline Stages 1 to 3 use plain functions over DataFrames and NumPy arrays, while \texttt{VariationalQuantumClassifier} and \texttt{QuantumKernelClassifier} follow the standard \texttt{fit()} and \texttt{predict\_proba()} interface used in \texttt{scikit-learn}.
+
+\begin{figure}[H]
+\centering
+\vspace{4pt}
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\footnotesize,
+    cls/.style={draw=ink, fill=white, rounded corners=1.5pt, text width=5.35cm, inner sep=6pt, align=left, line width=0.55pt},
+    arr/.style={-Stealth, line width=0.55pt, color=ink}
+]
+  \node[cls] (gate) at (-3.8, 2.35) {
+    \textbf{\texttt{GateOp} (frozen dataclass)}\\[3pt]
+    \texttt{name: str}\\
+    \texttt{wires: tuple[int, ...]}\\
+    \texttt{param: float | tuple | None}
+  };
+
+  \node[cls] (vqc) at (3.8, 2.35) {
+    \textbf{\texttt{VariationalQuantumClassifier}}\\[3pt]
+    \texttt{encoding, n\_layers, entanglement}\\
+    \texttt{weights\_, scale\_, bias\_}\\[2pt]
+    \texttt{fit(X, y) / predict\_proba(X)}\\
+    \texttt{save\_frozen\_checkpoint(path)}
+  };
+
+  \node[cls] (qsvc) at (-3.8, -1.65) {
+    \textbf{\texttt{QuantumKernelClassifier}}\\[3pt]
+    \texttt{encoding, c\_grid, svc\_}\\[2pt]
+    \texttt{fit(X\_tr, y\_tr, X\_val, y\_val)}\\
+    \texttt{predict\_proba(X)}
+  };
+
+  \node[cls] (prof) at (3.8, -1.65) {
+    \textbf{\texttt{NoiseCalibrationProfile}}\\[3pt]
+    \texttt{t1\_us, t2\_us, gate\_time\_1q/2q}\\
+    \texttt{error\_1q, error\_2q, readout\_error}\\[2pt]
+    {\color{muted}Used by Kraus noise \& ZNE rehearsal}
+  };
+
+  \draw[arr] (vqc.west) -- node[above, font=\scriptsize]{builds tape} (gate.east);
+  \draw[arr] (qsvc.north) -- node[left, font=\scriptsize]{encodes states} (gate.south);
+  \draw[arr] (prof.north) -- node[right, font=\scriptsize]{evaluates} (vqc.south);
+\end{tikzpicture}%
+}
+\vspace{2pt}
+\caption{Core classes in the \texttt{quantum} and \texttt{hardware} modules.}
+\label{fig:classes}
+\end{figure}
+
+\subsection{Leakage-Safe Group Splitting and Feature Reduction}
+To prevent publication analogs from leaking across partitions, \texttt{create\_grouped\_splits()} groups molecules by \texttt{doc\_id} (or Bemis--Murcko scaffold), sorts groups from largest to smallest with a seeded tie-breaker, and greedily places each intact group into \texttt{train}, \texttt{val}, or \texttt{test} to match the 70/15/15 target sizes and overall active rate.
+
+In Stage 3, our default \texttt{descriptors\_plus\_pca} reducer preserves global drug properties alongside substructure bits by pairing the $\lfloor d/2 \rfloor$ physicochemical descriptors most correlated with training labels with the top $d - \lfloor d/2 \rfloor$ principal components of the standardized training ECFP4 matrix. This avoids collapsing sparse binary fingerprints into uninformative axes at small qubit counts \cite{dorsey2024antimalarial}.
+
+% ============================================================================
+\section{Quantum Circuit Design and Noise Modeling}
+
+\subsection{Encodings, Ansatz, and Causal Light-Cone}
+Given scaled inputs $\tilde{\mathbf{x}} \in [0, \pi]^d$ and unit-$L_2$ inputs $\hat{\mathbf{x}}$, \texttt{circuits.py} supports five encodings:
+\begin{itemize}
+  \item \textbf{Basis:} Applies $X_j$ whenever $\tilde{x}_j \ge \pi/2$.
+  \item \textbf{Angle:} Applies $H_j$ followed by $R_Y(\tilde{x}_j)$ on each wire $j \in \{0, \dots, d-1\}$.
+  \item \textbf{Amplitude:} Loads $\hat{\mathbf{x}}$ into $2^n$ state amplitudes on $n = \lceil \log_2 d \rceil$ qubits.
+  \item \textbf{IQP:} Applies $H_j$ and $R_Z(\tilde{x}_j)$, followed by nearest-neighbor $\text{CNOT}_{j,j+1}\,R_{Z,j+1}(\tilde{x}_j \tilde{x}_{j+1})\,\text{CNOT}_{j,j+1}$.
+  \item \textbf{Data Re-uploading:} Repeats $R_Y(\tilde{x}_j)$ encoding before each variational layer $\ell \in \{1, \dots, L\}$.
+\end{itemize}
+
+Each variational layer applies trainable $R_Y(\theta_{\ell,j,0})$ and $R_Z(\theta_{\ell,j,1})$ rotations initialized from $\mathcal{N}(0, 0.01^2)$ (near identity, avoiding barren plateaus \cite{mcclean2018barren}), followed by linear CNOTs and single-qubit readout $\langle Z_0 \rangle$ (Figure~\ref{fig:circuit}). Notice that if ansatz CNOTs are removed (\texttt{entanglement="none"}) under a single-qubit encoding like Angle, wires $q_1 \dots q_{d-1}$ fall outside the causal light-cone of $\langle Z_0 \rangle$ and cannot influence predictions.
+
+\begin{figure}[H]
+\centering
+\vspace{6pt}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    gate/.style={draw=ink, fill=white, minimum width=0.72cm, minimum height=0.46cm, inner sep=1.5pt, align=center, line width=0.55pt},
+    vgate/.style={draw=ink, fill=diagramfill, minimum width=1.0cm, minimum height=0.46cm, inner sep=1.5pt, align=center, line width=0.55pt},
+    wire/.style={line width=0.55pt, color=ink},
+    ctrl/.style={circle, fill=ink, inner sep=1.5pt},
+    targ/.style={circle, draw=ink, inner sep=2.5pt, line width=0.55pt}
+]
+  \foreach \i/\y in {0/1.5, 1/0.7, 2/-0.1, 3/-0.9} {
+    \node[anchor=east] at (-0.2, \y) {$|0\rangle_{q_\i}$};
+    \draw[wire] (0, \y) -- (9.6, \y);
+    \node[gate] at (0.6, \y) {$H$};
+    \node[gate, minimum width=1.0cm] at (1.65, \y) {$R_Y(x_\i)$};
+    \node[vgate] at (3.1, \y) {$R_Y, R_Z$};
+    \node[vgate] at (6.1, \y) {$R_Y, R_Z$};
+  }
+
+  % Layer 1 CNOTs
+  \node[ctrl] (c0) at (4.1, 1.5) {}; \node[targ] (t0) at (4.1, 0.7) {}; \draw[wire] (c0) -- (t0.south); \draw[wire] (t0.west) -- (t0.east);
+  \node[ctrl] (c1) at (4.55, 0.7) {}; \node[targ] (t1) at (4.55, -0.1) {}; \draw[wire] (c1) -- (t1.south); \draw[wire] (t1.west) -- (t1.east);
+  \node[ctrl] (c2) at (5.0, -0.1) {}; \node[targ] (t2) at (5.0, -0.9) {}; \draw[wire] (c2) -- (t2.south); \draw[wire] (t2.west) -- (t2.east);
+
+  % Layer 2 CNOTs
+  \node[ctrl] (d0) at (7.1, 1.5) {}; \node[targ] (u0) at (7.1, 0.7) {}; \draw[wire] (d0) -- (u0.south); \draw[wire] (u0.west) -- (u0.east);
+  \node[ctrl] (d1) at (7.55, 0.7) {}; \node[targ] (u1) at (7.55, -0.1) {}; \draw[wire] (d1) -- (u1.south); \draw[wire] (u1.west) -- (u1.east);
+  \node[ctrl] (d2) at (8.0, -0.1) {}; \node[targ] (u2) at (8.0, -0.9) {}; \draw[wire] (d2) -- (u2.south); \draw[wire] (u2.west) -- (u2.east);
+
+  \node[gate, fill=diagramfill, minimum width=0.85cm] at (8.95, 1.5) {$\langle Z_0 \rangle$};
+\end{tikzpicture}
+\vspace{2pt}
+\caption{Four-qubit slice of the $L=2$ Angle-encoded VQC with linear CNOT entanglement and local $\langle Z_0 \rangle$ readout.}
+\label{fig:circuit}
+\end{figure}
+
+\subsection{Endianness Translation and Kraus / ZNE Simulation}
+PennyLane orders statevector axes in big-endian form ($|q_0 q_1 \dots q_{n-1}\rangle$), whereas Qiskit uses little-endian ordering ($|q_{n-1}\dots q_1 q_0\rangle$, where wire $k$ maps to axis $n - 1 - k$). Our Qiskit translator reverses amplitude preparation axes and places the $Z_0$ observable on the rightmost Pauli slot (\texttt{"I"*(n-1) + "Z"}), checking $|\langle Z_0 \rangle_{\text{PL}} - \langle Z_0 \rangle_{\text{QK}}| \le 10^{-6}$ before any noise or hardware step.
+
+For local noise rehearsal, \texttt{parity\_and\_noise.py} evolves the $2^n \times 2^n$ density matrix $\rho$ under calibrated IBM Heron parameters ($T_1 = 240\,\mu\text{s}$, $T_2 = 160\,\mu\text{s}$, 1Q error $2.5\times 10^{-4}$, 2Q CNOT error $3.5\times 10^{-3}$, readout flip $1.2\times 10^{-2}$, and 4096 shots). Single-qubit thermal and depolarizing operators are compressed via $4\times 4$ Choi eigendecomposition into a single superoperator multiply, and Zero-Noise Extrapolation folds every gate as $G(G^\dagger G)^k$ at odd noise scales $\lambda \in \{1, 3, 5\}$ combined with readout matrix inversion.
+
+% ============================================================================
+\section{Artifact Schemas and Hardware Execution Flow}
+
+\subsection{Stage File Contracts}
+\begin{table}[H]
+\centering
+\small
+\caption{Disk artifacts exchanged between pipeline stages.}
+\begin{tabularx}{\textwidth}{L{4.5cm} L{1.6cm} Y}
+\toprule
+\textbf{Path Pattern} & \textbf{Type} & \textbf{Key Contents} \\
+\midrule
+\path{data/curated/<target>_curated.csv} & CSV & \texttt{molecule\_chembl\_id}, canonical SMILES, median $\text{pIC}_{50}$, binary label, \texttt{doc\_id}, Murcko scaffold. \\
+\path{artifacts/splits/<target>_*.json} & JSON & Disjoint \texttt{train}, \texttt{val}, and \texttt{test} molecule ID lists, counts, and class ratios. \\
+\path{data/features/<target>_full_features.npz} & NPZ & $(N, 2048)$ ECFP4 array, $(N, 10)$ descriptor array, Lipinski flags, and \texttt{.meta.json} backend log. \\
+\path{data/features/<target>_d<k>_seed<s>.npz} & NPZ & Train-scaled $[0,\pi]$ matrices (\texttt{X\_train/val/test}) and unit-$L_2$ matrices (\texttt{X\_*\_l2}). \\
+\path{artifacts/checkpoints/frozen_vqc_*.json} & JSON & Encoding, qubit/layer counts, $(L,n,2)$ weights, readout $(s,b)$, and training loss history. \\
+\path{artifacts/tables/run_manifest.json} & JSON & Timestamp, Git commit SHA, TOML SHA-256 hash, package versions, and summary metrics. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Stage 6 Execution Sequence}
+Figure~\ref{fig:seq} shows the safety checks executed whenever a frozen VQC checkpoint is evaluated under hardware noise or submitted to IBM Quantum Runtime.
+
+\begin{figure}[H]
+\centering
+\vspace{6pt}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    head/.style={draw=ink, fill=diagramfill, rounded corners=1.5pt, minimum width=2.5cm, minimum height=0.75cm, align=center, line width=0.55pt},
+    life/.style={dashed, color=muted, line width=0.5pt},
+    msg/.style={-Stealth, line width=0.55pt, color=ink},
+    ret/.style={-Stealth, densely dashed, line width=0.5pt, color=muted}
+]
+  \node[head] (r) at (0, 0) {Runner};
+  \node[head] (p) at (3.6, 0) {Parity Check};
+  \node[head] (k) at (7.2, 0) {Kraus / ZNE};
+  \node[head] (q) at (10.8, 0) {Qiskit Runtime};
+
+  \foreach \n in {r, p, k, q} { \draw[life] (\n.south) -- ++(0, -4.1); }
+
+  \draw[msg] (0, -0.8) -- node[above, font=\scriptsize]{1.\ Check $|\Delta\langle Z_0\rangle| \le 10^{-6}$} (3.6, -0.8);
+  \draw[ret] (3.6, -1.25) -- node[above, font=\scriptsize]{Pass ($2.78\times 10^{-16}$)} (0, -1.25);
+
+  \draw[msg] (0, -1.95) -- node[above, font=\scriptsize]{2.\ Fold $\lambda \in \{1,3,5\}$ + Heron noise} (7.2, -1.95);
+  \draw[ret] (7.2, -2.4) -- node[above, font=\scriptsize]{Mitigated probabilities \& fidelity gap} (0, -2.4);
+
+  \draw[msg] (0, -3.15) -- node[above, font=\scriptsize]{3.\ ISA transpile \& run ($\le 200$ mols, if live)} (10.8, -3.15);
+  \draw[ret] (10.8, -3.6) -- node[above, font=\scriptsize]{Hardware $\langle Z_0 \rangle$ \& \texttt{job\_id}} (0, -3.6);
+\end{tikzpicture}
+\vspace{2pt}
+\caption{Execution flow for Stage 6 parity verification, noise rehearsal, and guarded QPU submission.}
+\label{fig:seq}
+\end{figure}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

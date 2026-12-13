@@ -1,0 +1,56 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam arrowColor #222222
+
+title Quantum Circuit Architecture: 4-Qubit Slice of the L=2 Variational Quantum Classifier (VQC)\nFeature Encoding, Entangling Ladder, Causal Light-Cone, and Calibrated Logistic Readout
+
+package "Quantum State Preparation & Ansatz Topology" {
+  component [Qubit Register\n|0>_q0 ... |0>_q3] as Reg
+
+  component [Feature Map Encoding Layer\nU_enc(x_j)\n(Angle, Basis, Amplitude, IQP, Re-uploading)] as Enc
+
+  component [Variational Layer 1\nRY(theta_1), RZ(theta_2)\n(Near-Identity Init)] as Var1
+
+  component [Entanglement Layer 1\nLinear Nearest-Neighbor CNOTs\n(q0->q1, q1->q2, q2->q3)] as Ent1
+
+  component [Variational Layer 2\nRY(theta_3), RZ(theta_4)] as Var2
+
+  component [Entanglement Layer 2\nLinear Nearest-Neighbor CNOTs\n(q0->q1, q1->q2, q2->q3)] as Ent2
+
+  component [Hermitian Observable Readout\nLocal Pauli <Z_0>\n(Wire q0)] as Meas
+}
+
+package "Classical Post-Processing & Calibration" {
+  component [Calibrated Logistic Readout Mapping\nP(active) = sigmoid(s * <Z_0> + b)] as Readout
+  component [Bioactivity Classification Decision\nActive if P >= 0.50] as Decision
+}
+
+Reg --> Enc : "|0>^{\otimes n}"
+Enc --> Var1 : "Encoded state |phi(x)>"
+Var1 --> Ent1 : "Rotated state"
+Ent1 --> Var2 : "Entangled state"
+Var2 --> Ent2 : "Rotated state"
+Ent2 --> Meas : "Final state |psi(x, theta)>"
+
+Meas --> Readout : "Expectation value <Z_0> in [-1, +1]"
+Readout --> Decision : "Probability P(active) in [0, 1]"
+
+note bottom of Ent1
+  **Causal Light-Cone Property:**
+  If entanglement is removed (entanglement="none"),
+  wires q1..q3 cannot affect readout <Z_0>.
+  Angle encoding drops from 0.842 to 0.708 AUROC.
+end note
+
+note bottom of Readout
+  **Temperature & Bias Calibration:**
+  s (scale) and b (bias) are fitted on the training split
+  to align raw quantum expectations to binary classification targets.
+end note
+
+@enduml

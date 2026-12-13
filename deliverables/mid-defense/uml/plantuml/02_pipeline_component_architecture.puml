@@ -1,0 +1,96 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam arrowColor #222222
+
+skinparam component {
+  BorderColor #3B5998
+  BackgroundColor #F7FAFC
+}
+
+skinparam database {
+  BorderColor #2F7F7A
+  BackgroundColor #E6FFFA
+}
+
+skinparam interface {
+  BorderColor #B87333
+  BackgroundColor #FFF5EA
+}
+
+title Architectural Component Diagram: 6-Stage Pipe-and-Filter Pipeline\nFinal Year Project: Quantum-Aided Drug Discovery (hybrid_qnn)
+
+package "Stage 1: Ingestion & Splitting" {
+  component "Ingestion & Curation\n(ingestion/curation.py)" as IngestComp
+  component "Group Splitter\n(ingestion/splits.py)" as SplitComp
+  database "data/raw/\nchembl_<target>.json" as RawStore
+  database "data/curated/\n<target>_curated.csv" as CuratedStore
+  database "artifacts/splits/\n<target>_<strat>_seed.json" as SplitStore
+}
+
+package "Stages 2 & 3: Featurization & Selection" {
+  component "Molecular Featurizer\n(featurization/molecular.py)" as FeatComp
+  component "Train-Only Reducer\n(selection/reducer.py)" as ReducerComp
+  database "data/features/\n<target>_full_features.npz\n(2058-D)" as FullStore
+  database "data/features/\n<target>_d<k>_seed.npz\n(d-D Matched)" as MatchedStore
+}
+
+package "Stages 4 & 5: Parallel Modeling Tracks" {
+  component "Classical Baselines (2058-D)\n(baselines/classical.py)" as FullCls
+  component "Classical Baselines (d-D)\n(baselines/classical.py)" as MatchCls
+  component "VQC Estimator (d-D)\n(quantum/circuits.py & vqc.py)" as VqcComp
+  component "QSVC Kernel Estimator (d-D)\n(quantum/qsvc.py)" as QsvcComp
+  database "artifacts/checkpoints/\nfrozen_vqc_<target>.json" as CheckpointStore
+}
+
+package "Stage 6: Hardware Parity & Noise Rehearsal" {
+  component "Parity & Kraus Noise Rehearsal\n(hardware/parity_and_noise.py)" as NoiseComp
+  component "Qiskit Runtime Wrapper\n(hardware/qpu_runtime.py)" as QpuComp
+  interface "IBM Quantum Heron QPU\n(EstimatorV2)" as QpuAPI
+}
+
+package "Evaluation & Provenance" {
+  component "Evaluation & Provenance Engine\n(evaluation/ & reproducibility/)" as EvalComp
+  database "artifacts/tables/\nrun_manifest.json" as ManifestStore
+  database "artifacts/tables/\nbenchmark_results.csv" as ResultsStore
+}
+
+' Data flow connections
+RawStore --> IngestComp : "Raw JSON assays"
+IngestComp --> CuratedStore : "Curated molecules"
+CuratedStore --> SplitComp : "Unique compounds"
+SplitComp --> SplitStore : "Disjoint group splits"
+
+CuratedStore --> FeatComp : "SMILES strings"
+FeatComp --> FullStore : "ECFP4 + 10 Descriptors"
+
+FullStore --> ReducerComp : "Full feature matrix"
+SplitStore ..> ReducerComp : "Train split indices only"
+ReducerComp --> MatchedStore : "PCA + descriptor features"
+
+' Dual-track branching
+FullStore --> FullCls : "(N, 2058) Features"
+MatchedStore --> MatchCls : "(N, d) Matched Features"
+MatchedStore --> VqcComp : "(N, d) in [0, pi] & unit-L2"
+MatchedStore --> QsvcComp : "(N, d) Gram matrix"
+
+VqcComp --> CheckpointStore : "Frozen VQC tape"
+CheckpointStore --> NoiseComp : "Verified checkpoint"
+NoiseComp --> QpuComp : "Parity passed (<= 1e-6)"
+QpuComp --> QpuAPI : "ISA transpile & run"
+
+FullCls --> EvalComp : "Full predictions"
+MatchCls --> EvalComp : "Matched predictions"
+VqcComp --> EvalComp : "VQC predictions"
+QsvcComp --> EvalComp : "QSVC predictions"
+NoiseComp --> EvalComp : "Mitigated predictions"
+
+EvalComp --> ManifestStore : "SHA-256 provenance"
+EvalComp --> ResultsStore : "AUROC, F1, MCC + 95% CI"
+
+@enduml

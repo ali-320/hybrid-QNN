@@ -1,0 +1,163 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{seecs_report}[2026/11/29 Clean Academic Style for NUST SEECS FYP Reports]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{mathptmx}
+\RequirePackage[scaled=0.90]{helvet}
+\RequirePackage{courier}
+\RequirePackage{amsmath,amssymb,mathtools}
+\RequirePackage[a4paper,top=2.75cm,bottom=2.75cm,left=2.85cm,right=2.85cm,headheight=14pt]{geometry}
+\RequirePackage{setspace}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs,tabularx,longtable,array}
+\RequirePackage{enumitem}
+\RequirePackage{float}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{listings}
+\RequirePackage{caption}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\RequirePackage[numbers,sort&compress]{natbib}
+\RequirePackage{hyperref}
+\def\UrlBreaks{\do\/\do-\do\_\do\.}
+
+% Calm, sparse academic spacing
+\setstretch{1.22}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7.5pt plus 2pt minus 1pt}
+\emergencystretch=2em
+\clubpenalty=10000
+\widowpenalty=10000
+
+% Subtle monochrome + NUST title accent only
+\definecolor{nusttitle}{HTML}{1F3A60}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{muted}{HTML}{555555}
+\definecolor{linegray}{HTML}{D0D5DD}
+\definecolor{diagramfill}{HTML}{FAFAFA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ink,
+    citecolor=nusttitle,
+    urlcolor=nusttitle
+}
+
+% Plain, classic academic headings (no underlines, no multi-color hierarchy)
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{ink}}
+  {\thesection.}{0.5em}{}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{ink}}
+  {\thesubsection}{0.5em}{}
+
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{ink}}
+  {\thesubsubsection}{0.5em}{}
+
+\titlespacing*{\section}{0pt}{18pt plus 4pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{14pt plus 3pt minus 1pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{10pt plus 2pt minus 1pt}{3pt}
+
+% Clean captions
+\captionsetup{
+    font={small},
+    labelfont={bf},
+    labelsep=period,
+    skip=8pt
+}
+
+% Sparse, readable lists
+\setlist[itemize]{topsep=4pt,itemsep=4pt,parsep=1pt,leftmargin=1.5em}
+\setlist[enumerate]{topsep=4pt,itemsep=4pt,parsep=1pt,leftmargin=1.6em}
+
+% Airy tables without background shading
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.38}
+\setlength{\tabcolsep}{6.5pt}
+
+% Minimalist code block
+\lstdefinestyle{cleanpy}{
+    basicstyle=\ttfamily\footnotesize\color{ink},
+    commentstyle=\itshape\color{muted},
+    frame=lines,
+    rulecolor=\color{linegray},
+    framesep=6pt,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    aboveskip=8pt,
+    belowskip=8pt
+}
+\lstset{style=cleanpy}
+
+% Subtle running header and page number
+\newcommand{\setupheaders}[1]{%
+  \pagestyle{fancy}
+  \fancyhf{}
+  \fancyhead[L]{\footnotesize\color{muted}#1}
+  \fancyhead[R]{\footnotesize\color{muted}Quantum-Aided Drug Discovery}
+  \fancyfoot[C]{\footnotesize\color{muted}\thepage}
+  \renewcommand{\headrulewidth}{0.3pt}
+  \renewcommand{\footrulewidth}{0pt}
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height \headrulewidth\hfill}}
+}
+
+% Clean NUST SEECS Title Page modeled after the group's Proposal Document
+\newcommand{\maketitlesheet}[2]{%
+  % #1 = Document Type (e.g., Software Requirements Specification)
+  % #2 = Short Subtitle / Context line
+  \begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+    \includegraphics[width=0.54\textwidth]{figures/nust_logo.png}\par
+    \vspace{1.2cm}
+    {\large\bfseries #1}\par
+    \vspace{0.55cm}
+    {\LARGE\color{nusttitle} Quantum-Aided Drug Discovery}\par
+    \vspace{0.25cm}
+    {\color{nusttitle}\rule{0.78\textwidth}{0.6pt}}\par
+    \vspace{0.25cm}
+    {\normalsize\bfseries (A Hybrid Classical--Quantum Classifier for Molecular Bioactivity)}\par
+    \vspace{0.2cm}
+    {\small\color{muted} #2}\par
+    \vspace{1.2cm}
+
+    {\normalsize\bfseries Team Members}\par
+    \vspace{0.3cm}
+    {\small
+    \renewcommand{\arraystretch}{1.45}
+    \begin{tabular}{|L{4.2cm}|C{2.1cm}|L{6.4cm}|}
+      \hline
+      \textbf{Name} & \textbf{Qalam ID} & \textbf{Email} \\ \hline
+      Muhammad Hassan Ali & \textit{456628} & \texttt{mhali.bese23seecs@seecs.edu.pk} \\ \hline
+      Faisal Iqbal & \textit{478364} & \texttt{fiqbal.bese23seecs@seecs.edu.pk} \\ \hline
+      Abdul Hadi Asad & \textit{464594} & \texttt{ajamil.bese23seecs@seecs.edu.pk} \\ \hline
+    \end{tabular}
+    }\par
+
+    \vspace{1.1cm}
+    {\normalsize
+      \textbf{Advisor:} Dr.\ Hashir Moheed Kiani\\[6pt]
+      \textbf{Co-Advisor:} Maajid Maqbool
+    }\par
+
+    \vfill
+    {\normalsize\bfseries\color{nusttitle}
+      School of Electrical Engineering and Computer Science (SEECS)\\[4pt]
+      National University of Sciences \& Technology (NUST)\\[4pt]
+      {\small\mdseries\color{muted} November 2026}
+    }\par
+    \vspace*{0.4cm}
+  \end{titlepage}
+  \setcounter{page}{2}
+}
+
+\endinput

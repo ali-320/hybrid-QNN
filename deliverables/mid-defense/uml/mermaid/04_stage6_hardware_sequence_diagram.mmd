@@ -1,0 +1,47 @@
+sequenceDiagram
+    autonumber
+    %% Sequence Diagram: Stage 6 Endianness Parity, Noise Rehearsal, and Guarded QPU Dispatch
+    participant Runner as BenchmarkRunner
+    participant Parity as ParityValidator
+    participant PL as PennyLane Sim
+    participant QK as Qiskit Sim
+    participant ZNE as ZNEExtrapolator
+    participant Kraus as KrausNoiseSim
+    participant QPU as QPURuntimeWrapper
+    participant IBM as IBM Quantum QPU
+
+    Note over Runner,QK: Phase 6A: Endianness Parity Verification
+    Runner->>Parity: verify_endianness_parity(checkpoint, X_sample)
+    Parity->>PL: simulate_statevector(big_endian=True)
+    PL-->>Parity: return <Z0>_PL = +0.428519
+    Parity->>QK: simulate_statevector(little_endian=True, reverse_prep=True)
+    QK-->>Parity: return <Z0>_QK = +0.428519
+    Parity->>Parity: delta = abs(<Z0>_PL - <Z0>_QK)
+    Note over Parity: delta = 2.78e-16 <= 1.0e-6<br/>Verification PASS!
+    Parity-->>Runner: return ParityVerified(max_error=2.78e-16)
+
+    Note over Runner,Kraus: Phase 6B: Kraus Noise & ZNE Rehearsal
+    Runner->>ZNE: rehearse_zne(checkpoint, noise_profile, scales=[1,3,5])
+    loop For each lambda in [1, 3, 5]
+        ZNE->>ZNE: fold_gates: G -> G(G_dag G)^k
+        ZNE->>Kraus: simulate_noisy_density_matrix(folded_tape)
+        Kraus->>Kraus: apply 1Q depolarizing + 2Q CNOT thermal + readout flip
+        Kraus-->>ZNE: return noisy_exp_val(lambda)
+    end
+    ZNE->>ZNE: Richardson extrapolation + Readout inversion
+    Note over ZNE: MAE reduced by 62.1% (0.04367 -> 0.01655)<br/>Delta AUROC = 0.0031 <= 0.10
+    ZNE-->>Runner: return MitigatedResults(AUROC=0.838, MAE=0.01655)
+
+    Note over Runner,IBM: Phase 6C: Guarded IBM Quantum QPU Submission
+    Runner->>QPU: submit_frozen_circuit(checkpoint, test_mols, dry_run=True)
+    QPU->>QPU: assert len(test_mols) <= 200 (Count=88: PASS)
+    QPU->>QPU: assert parity_passed == True (PASS)
+    alt dry_run_transpile_only == True
+        QPU->>QPU: transpile_to_heavy_hex(Heron_156Q)
+        Note over QPU: Transpiled: 14 CNOTs, depth=26, 0 QPU seconds billed
+        QPU-->>Runner: return TranspilationSummary(depth=26, billed=0)
+    else live_submission == True (FYDP-II Gate G2)
+        QPU->>IBM: EstimatorV2(batch, shots=4096)
+        IBM-->>QPU: return JobResults(job_id="d1e89...")
+        QPU-->>Runner: return HardwareResults(<Z0>_hw, metadata)
+    end

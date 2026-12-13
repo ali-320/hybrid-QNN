@@ -1,0 +1,75 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam sequenceArrowColor #222222
+skinparam sequenceLifeLineBorderColor #3B5998
+skinparam sequenceLifeLineBackgroundColor #EBF2FA
+skinparam sequenceParticipantBorderColor #3B5998
+skinparam sequenceParticipantBackgroundColor #F7FAFC
+
+title UML Sequence Diagram: Stage 6 Endianness Parity, Kraus Noise Rehearsal, and Guarded QPU Dispatch\nFinal Year Project: Quantum-Aided Drug Discovery (hybrid_qnn)
+
+autonumber
+
+participant "BenchmarkRunner\n(CLI Script)" as Runner
+participant "ParityValidator\n(parity_and_noise.py)" as Parity
+participant "PennyLane Big-Endian\nSimulator" as PLSim
+participant "Qiskit Little-Endian\nSimulator" as QKSim
+participant "ZNEExtrapolator\n(parity_and_noise.py)" as ZNE
+participant "KrausNoiseSimulator\n(Heron Profile)" as Kraus
+participant "QPURuntimeWrapper\n(qpu_runtime.py)" as QPUWrap
+participant "IBM Quantum Cloud\n(ibm_kingston Heron)" as IBMQ
+
+== Phase 6A: Endianness Parity Verification ==
+Runner -> Parity: verify_endianness_parity(frozen_checkpoint, test_subset)
+activate Parity
+Parity -> PLSim: simulate_statevector(tape, big_endian=True)
+PLSim --> Parity: return <Z0>_PL = +0.428519
+Parity -> QKSim: simulate_statevector(tape, little_endian=True, reverse_prep=True)
+QKSim --> Parity: return <Z0>_QK = +0.428519
+Parity -> Parity: delta = abs(<Z0>_PL - <Z0>_QK)
+note right of Parity: delta = 2.78e-16 <= 1.0e-6\nParity verification passes!
+Parity --> Runner: return ParityVerified(max_error=2.78e-16)
+deactivate Parity
+
+== Phase 6B: Realistic Superconducting Noise & ZNE Rehearsal ==
+Runner -> ZNE: rehearse_zne(checkpoint, noise_profile, scales=[1, 3, 5])
+activate ZNE
+loop for each scale factor lambda in {1, 3, 5}
+  ZNE -> ZNE: fold_gates: G -> G(G_dag G)^k
+  ZNE -> Kraus: simulate_noisy_density_matrix(folded_tape, rho_0)
+  activate Kraus
+  Kraus -> Kraus: apply 1Q depolarizing + 2Q CNOT thermal relaxation
+  Kraus -> Kraus: apply bit-flip readout error (p=0.012)
+  Kraus --> ZNE: return expectation_noisy(lambda)
+  deactivate Kraus
+end
+ZNE -> ZNE: apply Richardson polynomial extrapolation
+ZNE -> ZNE: apply readout matrix inversion
+note right of ZNE: Observable MAE reduced by 62.1%\n(0.04367 -> 0.01655)\nDelta AUROC = 0.0031 <= 0.10
+ZNE --> Runner: return MitigatedResults(AUROC=0.838, MAE=0.01655)
+deactivate ZNE
+
+== Phase 6C: Guarded IBM Quantum QPU Submission ==
+Runner -> QPUWrap: submit_frozen_circuit(checkpoint, test_mols, dry_run=True)
+activate QPUWrap
+QPUWrap -> QPUWrap: assert len(test_mols) <= 200 (Count = 88: PASS)
+QPUWrap -> QPUWrap: assert parity_passed == True (PASS)
+alt dry_run_transpile_only == True (Mid-Defense Default)
+  QPUWrap -> QPUWrap: transpile_to_heavy_hex(coupling_map=Heron_156Q)
+  note right of QPUWrap: ISA Circuit Transpiled:\n14 CNOTs, depth=26, 0 QPU seconds billed
+  QPUWrap --> Runner: return TranspilationSummary(depth=26, qpu_seconds=0.0)
+else live_submission == True (Scheduled for Phase 4 / FYDP-II)
+  QPUWrap -> IBMQ: Qiskit Runtime EstimatorV2(job_mode="batch", shots=4096)
+  activate IBMQ
+  IBMQ --> QPUWrap: return JobStatus(COMPLETED, job_id="d1e89...")
+  deactivate IBMQ
+  QPUWrap --> Runner: return HardwareResults(<Z0>_hw, job_metadata)
+end
+deactivate QPUWrap
+
+@enduml

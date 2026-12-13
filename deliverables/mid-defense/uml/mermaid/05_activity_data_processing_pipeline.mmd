@@ -1,0 +1,49 @@
+flowchart TD
+    %% UML Activity Diagram: End-to-End Hybrid Screening Pipeline
+    Start([Start Pipeline]) --> LoadCfg[Load TOML Config & Hash SHA-256]
+
+    subgraph S1["Stage 1: Ingestion & Curation"]
+        LoadCfg --> QueryChEMBL[Query ChEMBL REST API & Cache JSON]
+        QueryChEMBL --> CleanSMILES[Sanitize SMILES & Remove Censored Rows]
+        CleanSMILES --> MedianDedup[Two-Tier Median pIC50 Deduplication]
+        MedianDedup --> BinaryLabel[Assign Binary Label: pIC50 >= 6.0]
+        BinaryLabel --> CuratedCSV[(Save target_curated.csv)]
+    end
+
+    subgraph S1B["Stage 1B: Group Splitting & Anti-Leakage"]
+        CuratedCSV --> GroupDoc[Group by doc_id or Bemis-Murcko Scaffold]
+        GroupDoc --> GreedyPack[Greedy Bin-Packing: 70% Train, 15% Val, 15% Test]
+        GreedyPack --> LeakCheck{Zero Overlap<br/>Audit?}
+        LeakCheck -- Fail --> AbortErr([Raise AssertionError & ABORT])
+        LeakCheck -- Pass --> SplitJSON[(Save target_splits.json)]
+    end
+
+    subgraph S23["Stages 2 & 3: Featurization & Train-Only Reduction"]
+        CuratedCSV --> GenFeats[Generate ECFP4 2048-bit + 10 Descriptors]
+        GenFeats --> FullNPZ[(Save full_features.npz: 2058-D)]
+        FullNPZ --> FitTrainOnly[Fit Scaler & PCA Strictly on TRAIN Split]
+        SplitJSON -.->|Train Indices| FitTrainOnly
+        FitTrainOnly --> TransformSplits[Transform Val & Test using Train Stats]
+        TransformSplits --> ScaleInputs[Scale to 0..pi Rotation & Unit-L2 Norm]
+        ScaleInputs --> MatchedNPZ[(Save matched_features.npz: d-D)]
+    end
+
+    subgraph ForkBranch["Parallel Evaluation Tracks"]
+        FullNPZ --> TrackA[Track A: Full Classical<br/>LR, RF, XGBoost 2058-D]
+        MatchedNPZ --> TrackB[Track B: Matched Classical<br/>LR, RF, XGBoost d-D]
+        MatchedNPZ --> TrackC[Track C: Quantum Classifiers<br/>5 Encodings VQC & QSVC]
+    end
+
+    subgraph S6Eval["Stage 6 & Evaluation Layer"]
+        TrackA --> Aggregate[Aggregate Predictions on Locked Test Set]
+        TrackB --> Aggregate
+        TrackC --> Aggregate
+        Aggregate --> Bootstrap[1,000-Sample Stratified Bootstrap 95% CIs]
+        Bootstrap --> Deconv[Compute Delta_comp vs Delta_quant]
+        TrackC --> ParityCheck[PennyLane-Qiskit Parity Check: Tol <= 1e-6]
+        ParityCheck --> ZNERehearse[Heron Kraus Noise & Gate-Folding ZNE]
+        ZNERehearse --> Manifest[(Export run_manifest.json with SHA-256)]
+        Deconv --> Manifest
+    end
+
+    Manifest --> Finish([Pipeline Execution Complete])

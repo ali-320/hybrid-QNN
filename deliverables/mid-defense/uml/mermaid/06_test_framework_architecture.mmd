@@ -1,0 +1,47 @@
+graph TB
+    %% Test Framework and QA Architecture
+    subgraph Harness["Test Harness & Runner"]
+        Pytest["pytest Test Runner<br/>(Python 3.11, <25s execution)"]
+        Pyproject["pyproject.toml<br/>Test Configuration"]
+    end
+
+    subgraph Fixtures["Test Fixtures & Mocks"]
+        OfflineEGFR["Offline EGFR Fixture<br/>35 compounds (Gefitinib duplicate, censored, invalid SMILES)"]
+        HardwareGuards["Hardware Safety Guards<br/>Quota guard <=200 mols, Parity gate, dry-run flag"]
+    end
+
+    subgraph Suites["Automated Test Suites (coding/tests/)"]
+        TC1["test_config_contract.py<br/>(TC-01..02: Repo & TOML schema)"]
+        TC2["test_leakage_and_splits.py<br/>(TC-03..07: Curation & zero-leakage)"]
+        TC3["test_baselines_and_evaluation.py<br/>(TC-08..09: Baselines & bootstrap)"]
+        TC4["test_quantum_models.py<br/>(TC-10..17: 5 encodings, gradients, QSVC)"]
+        TC5["test_hardware_parity_and_zne.py<br/>(TC-18..25: PL-Qiskit parity, Kraus, ZNE)"]
+    end
+
+    subgraph Invariants["Verified Invariants & Quality Assertions"]
+        Inv1["SHA-256 Config Hash Integrity"]
+        Inv2["Zero Molecule/Group Overlap Across Splits"]
+        Inv3["Test-Perturbation Invariance: Delta <= 1e-12"]
+        Inv4["Parameter-Shift Gradients vs Finite Diff <= 1e-8"]
+        Inv5["Gram Matrix Symmetry & Positive Semi-Definiteness"]
+        Inv6["PL-Qiskit Endianness Parity: |Delta| <= 1e-12"]
+        Inv7["ZNE Error Reduction: MAE reduced by 62.1%"]
+    end
+
+    Pytest --> TC1
+    Pytest --> TC2
+    Pytest --> TC3
+    Pytest --> TC4
+    Pytest --> TC5
+
+    OfflineEGFR --> TC2
+    HardwareGuards --> TC5
+
+    TC1 --> Inv1
+    TC2 --> Inv2
+    TC2 --> Inv3
+    TC3 --> Inv1
+    TC4 --> Inv4
+    TC4 --> Inv5
+    TC5 --> Inv6
+    TC5 --> Inv7

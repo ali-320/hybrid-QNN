@@ -1,0 +1,91 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 12
+skinparam roundcorner 6
+skinparam shadowing false
+skinparam packageBorderColor #3B5998
+skinparam actorBorderColor #222222
+skinparam actorBackgroundColor #EBF2FA
+skinparam usecaseBorderColor #2F7F7A
+skinparam usecaseBackgroundColor #F0F7F6
+skinparam arrowColor #333333
+
+title System Context and Use Case Diagram\nFinal Year Project: Quantum-Aided Drug Discovery (hybrid_qnn)
+
+left to right direction
+
+actor "Cheminformatics Researcher\n/ FYP Student" as Researcher
+actor "Academic Evaluator\n/ Grading Panel" as Evaluator
+
+package "External Services & Hardware" {
+  actor "ChEMBL REST API\n(EMBL-EBI)" as ChEMBL
+  actor "IBM Quantum Platform\n(Heron 156Q QPU)" as IBMQ
+}
+
+rectangle "hybrid_qnn Benchmarking System Boundary" {
+  package "Stage 1: Ingestion & Curation" {
+    usecase "UC01: Query & Cache Bioactivity Records" as UC01
+    usecase "UC02: Clean SMILES & Median Deduplication" as UC02
+    usecase "UC03: Partition Leakage-Safe Group Splits\n(Document / Bemis-Murcko Scaffold)" as UC03
+  }
+
+  package "Stages 2 & 3: Featurization & Selection" {
+    usecase "UC04: Generate 2048-bit ECFP4 &\nPhysicochemical Descriptors" as UC04
+    usecase "UC05: Perform Train-Only Feature Reduction\n(PCA + Descriptor Selection)" as UC05
+  }
+
+  package "Stages 4 & 5: Modeling & Ablations" {
+    usecase "UC06: Train 5-Map Variational Quantum Classifier\n(VQC with Parameter-Shift Gradients)" as UC06
+    usecase "UC07: Compute Exact Quantum Fidelity Kernel\n& Train QSVC" as UC07
+    usecase "UC08: Train Matched (d-D) & Full (2058-D)\nClassical Baselines (LR, RF, XGBoost)" as UC08
+    usecase "UC09: Run Entanglement & Encoding Ablations" as UC09
+  }
+
+  package "Stage 6: Hardware, Noise & Evaluation" {
+    usecase "UC10: Verify PennyLane-Qiskit Parity\n(|Δ<Z0>| <= 1e-6)" as UC10
+    usecase "UC11: Rehearse Density Matrix Kraus Noise\n& Zero-Noise Extrapolation (ZNE)" as UC11
+    usecase "UC12: Guarded Dispatch to IBM Quantum Runtime\n(EstimatorV2, <=200 compounds)" as UC12
+    usecase "UC13: Compute Stratified Bootstrap CIs\n& Export SHA-256 Provenance Manifest" as UC13
+  }
+}
+
+' Actor connections
+Researcher --> UC01
+Researcher --> UC02
+Researcher --> UC03
+Researcher --> UC04
+Researcher --> UC05
+Researcher --> UC06
+Researcher --> UC07
+Researcher --> UC08
+Researcher --> UC09
+Researcher --> UC10
+Researcher --> UC11
+Researcher --> UC12
+
+Evaluator --> UC13
+Evaluator --> UC09
+Evaluator --> UC10
+
+' External connections
+UC01 ..> ChEMBL : <<invokes HTTPS REST>>
+UC12 ..> IBMQ : <<dispatches Qiskit Runtime>>
+
+' Include / Extend dependencies
+UC02 .> UC01 : <<includes>>
+UC03 .> UC02 : <<includes>>
+UC05 .> UC04 : <<includes>>
+UC06 ..> UC05 : <<requires d-features>>
+UC07 ..> UC05 : <<requires d-features>>
+UC08 ..> UC04 : <<uses full 2058-D>>
+UC08 ..> UC05 : <<uses matched d-D>>
+UC10 ..> UC06 : <<verifies frozen tape>>
+UC11 ..> UC10 : <<pre-conditioned on parity>>
+UC12 ..> UC11 : <<pre-conditioned on rehearsal>>
+UC13 .> UC08 : <<evaluates>>
+UC13 .> UC06 : <<evaluates>>
+UC13 .> UC07 : <<evaluates>>
+
+@enduml

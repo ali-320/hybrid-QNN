@@ -1,0 +1,88 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam arrowColor #222222
+
+skinparam package {
+  BorderColor #3B5998
+  BackgroundColor #FAFCFF
+}
+
+skinparam component {
+  BorderColor #2F7F7A
+  BackgroundColor #F7FAFC
+}
+
+skinparam file {
+  BorderColor #B87333
+  BackgroundColor #FFF5EA
+}
+
+title Test Framework and Quality Assurance Architecture\nAutomated Verification Harness (25 Passing pytest Checks in < 25s)
+
+package "Test Harness & Runner" {
+  component [pytest Test Runner\n(Python 3.11)] as PytestEngine
+  file "pyproject.toml" as PyProject
+  file "coding/tests/conftest.py" as Conftest
+}
+
+package "Test Fixtures & Synthetic Mocks" {
+  component [Offline EGFR Fixture\n(build_offline_egfr_fixture)] as EGFRFixture
+  note bottom of EGFRFixture
+    35-row deterministic dataset:
+    - 17 active quinazolines (Gefitinib duplicate at 33/41 nM)
+    - 16 inactive decoys
+    - 1 invalid SMILES
+    - 1 censored measurement (> 500 nM)
+  end note
+
+  component [Mock Hardware Guards\n(qpu_runtime.py)] as MockGuards
+  note bottom of MockGuards
+    Blocks live submission if:
+    - Molecules > 200
+    - Parity check failed
+    - dry_run_transpile_only == True
+  end note
+}
+
+package "Automated Test Suites (coding/tests/)" {
+  component [1. Config & Protocol Suite\n(test_config_contract.py)] as TC_Config
+  component [2. Curation & Anti-Leakage Suite\n(test_leakage_and_splits.py)] as TC_Leakage
+  component [3. Baselines & Bootstrap Suite\n(test_baselines_and_evaluation.py)] as TC_Baselines
+  component [4. Quantum Models & Gradients Suite\n(test_quantum_models.py)] as TC_Quantum
+  component [5. Hardware Parity & ZNE Suite\n(test_hardware_parity_and_zne.py)] as TC_Hardware
+}
+
+package "Mathematical & Invariant Verification Checks" {
+  file "Check 1: SHA-256 Config Hash Invariant" as Inv1
+  file "Check 2: Split Zero Group & Mol Overlap" as Inv2
+  file "Check 3: Test Perturbation Invariance (<= 1e-12)" as Inv3
+  file "Check 4: Parameter-Shift vs Finite Diff (<= 1e-8)" as Inv4
+  file "Check 5: Gram Matrix Symmetry & PSD Property" as Inv5
+  file "Check 6: PL vs Qiskit Parity (|Δ<Z0>| <= 1e-12)" as Inv6
+  file "Check 7: ZNE Unitary Folding & Noise Reduction" as Inv7
+}
+
+PytestEngine --> TC_Config : executes TC-01..02
+PytestEngine --> TC_Leakage : executes TC-03..07
+PytestEngine --> TC_Baselines : executes TC-08..09
+PytestEngine --> TC_Quantum : executes TC-10..17
+PytestEngine --> TC_Hardware : executes TC-18..25
+
+TC_Config ..> Inv1 : verifies
+TC_Leakage ..> EGFRFixture : uses
+TC_Leakage ..> Inv2 : verifies
+TC_Leakage ..> Inv3 : verifies
+TC_Baselines ..> Inv1 : verifies
+TC_Quantum ..> Inv4 : verifies
+TC_Quantum ..> Inv5 : verifies
+TC_Hardware ..> Inv6 : verifies
+TC_Hardware ..> Inv7 : verifies
+TC_Hardware ..> MockGuards : validates
+
+@enduml

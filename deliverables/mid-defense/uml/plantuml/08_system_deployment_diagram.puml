@@ -1,0 +1,63 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam arrowColor #222222
+
+skinparam node {
+  BorderColor #3B5998
+  BackgroundColor #F7FAFC
+}
+
+skinparam artifact {
+  BorderColor #2F7F7A
+  BackgroundColor #E6FFFA
+}
+
+title UML Deployment Diagram: Multi-Tier Execution Infrastructure\nLocal Workstation, Accelerated GPU Simulation Node, and IBM Quantum Cloud QPU
+
+node "Local Development Workstation\n(x86_64 CPU, 16 GB RAM, Windows 10/11)" as DevNode {
+  artifact "hybrid_qnn Python Package\n(src/hybrid_qnn/)" as Pkg
+  artifact "Automated Pytest Suite\n(25 Tests in < 25s)" as Tests
+  artifact "Local Statevector Simulator\n(NumPy, up to 16 qubits)" as StateSim
+  artifact "Kraus Density-Matrix Rehearsal\n(2^n x 2^n, n <= 10)" as KrausSim
+  database "Local Disk Storage\n(data/raw, data/curated, artifacts/)" as LocalDB
+}
+
+node "High Performance Computing / Cloud GPU Node\n(NVIDIA A100 / Colab Pro / DGX Spark)" as GpuNode {
+  artifact "PennyLane-Lightning-GPU\n(Fast C++ Statevector)" as GpuSim
+  artifact "Large-Scale Hyperparameter Sweeps\n(d in {12, 16, 24, 30})" as SweepEngine
+  artifact "D-MPNN ChemProp Deep GNN\n(PyTorch Backend)" as ChemPropEngine
+}
+
+node "IBM Quantum Cloud Infrastructure\n(IBM Quantum Platform, Open Plan)" as IBMCloud {
+  node "Qiskit Runtime Service\n(Cloud Managed Execution)" as RuntimeService {
+    artifact "EstimatorV2 Primitive\n(Batch Mode, 4096 Shots)" as Estimator
+    artifact "Heavy-Hex ISA Transpiler\n(Qiskit Transpiler)" as Transpiler
+  }
+
+  node "IBM Heron Quantum Processor\n(ibm_kingston, 156 Tunable-Coupler Qubits)" as HeronQPU {
+    artifact "Cryogenic QPU Core\n(Heavy-Hex Lattice)" as QPUCore
+  }
+}
+
+node "External Data Repository\n(EMBL-EBI Infrastructure)" as ChemblServer {
+  database "ChEMBL 34 Bioactivity Database\n(REST API / PostgreSQL)" as ChemblDB
+}
+
+' Inter-node connections
+ChemblDB <.. Pkg : "HTTPS / REST (TLS 1.3)\nJSON Bioactivity Records"
+Pkg --> LocalDB : "Read/Write CSV, NPZ, JSON"
+Tests --> Pkg : "In-process unit & integration checks"
+
+DevNode <--> GpuNode : "SSH / Git Sync\nTransfer Checkpoints & Data"
+Pkg ..> Transpiler : "Qiskit Runtime API (HTTPS / TLS)\nDry-Run Transpile & Parity Gate"
+Transpiler --> Estimator : "ISA-Compiled Circuits"
+Estimator --> QPUCore : "Microwave Pulses / Readout Lines"
+QPUCore --> Estimator : "Bitstrings / <Z0> Expectation"
+Estimator ..> Pkg : "HTTPS Result Payload\nJob Metadata & Observables"
+
+@enduml

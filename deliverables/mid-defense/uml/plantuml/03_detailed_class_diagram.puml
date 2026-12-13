@@ -1,0 +1,169 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam classFontSize 11
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam classBorderColor #3B5998
+skinparam classBackgroundColor #FAFCFF
+skinparam classHeaderBackgroundColor #EBF2FA
+skinparam arrowColor #333333
+
+title Detailed Class Diagram: hybrid_qnn Software Architecture\nObject-Oriented Design, Estimators, Interfaces, and Hardware Bridges
+
+package "hybrid_qnn.quantum" {
+  class GateOp <<dataclass>> {
+    +name: str
+    +wires: tuple[int, ...]
+    +param: float | tuple[float, ...] | None
+    +__repr__(): str
+  }
+
+  class CircuitEngine {
+    +n_qubits: int
+    +encoding: str
+    +entanglement: str
+    +build_encoding_tape(x: np.ndarray): list[GateOp]
+    +build_variational_layer(weights: np.ndarray): list[GateOp]
+    +simulate_statevector(tape: list[GateOp]): np.ndarray
+    +expectation_z0(state: np.ndarray): float
+    +compute_parameter_shift_gradient(x: np.ndarray, weights: np.ndarray): np.ndarray
+  }
+
+  class VariationalQuantumClassifier {
+    +encoding: str
+    +n_layers: int
+    +entanglement: str
+    +learning_rate: float
+    +max_epochs: int
+    +weights_: np.ndarray
+    +scale_: float
+    +bias_: float
+    +loss_history_: list[float]
+    +fit(X: np.ndarray, y: np.ndarray): self
+    +predict_proba(X: np.ndarray): np.ndarray
+    +predict(X: np.ndarray, threshold: float = 0.5): np.ndarray
+    +save_frozen_checkpoint(path: Path): void
+    +load_frozen_checkpoint(path: Path): self
+  }
+
+  class QuantumKernelClassifier {
+    +encoding: str
+    +c_grid: list[float]
+    +svc_: sklearn.svm.SVC
+    +support_vectors_: np.ndarray
+    +compute_fidelity_kernel(X1: np.ndarray, X2: np.ndarray): np.ndarray
+    +fit(X_train: np.ndarray, y_train: np.ndarray, X_val: np.ndarray, y_val: np.ndarray): self
+    +predict_proba(X: np.ndarray): np.ndarray
+    +predict(X: np.ndarray): np.ndarray
+  }
+}
+
+package "hybrid_qnn.hardware" {
+  class NoiseCalibrationProfile <<dataclass>> {
+    +backend_name: str
+    +t1_us: float
+    +t2_us: float
+    +gate_time_1q_ns: float
+    +gate_time_2q_ns: float
+    +error_1q: float
+    +error_2q: float
+    +readout_error: float
+    +shots: int
+    +heron_default(): NoiseCalibrationProfile
+  }
+
+  class ParityValidator {
+    +tolerance: float = 1e-6
+    +translate_tape_to_qiskit(tape: list[GateOp], n_qubits: int): QuantumCircuit
+    +verify_endianness_parity(tape: list[GateOp], n_qubits: int): float
+    +assert_parity(tape: list[GateOp], n_qubits: int): bool
+  }
+
+  class KrausNoiseSimulator {
+    +profile: NoiseCalibrationProfile
+    +construct_kraus_superoperators(): np.ndarray
+    +simulate_noisy_density_matrix(tape: list[GateOp], n_qubits: int): np.ndarray
+    +expectation_z0_noisy(rho: np.ndarray): float
+  }
+
+  class ZNEExtrapolator {
+    +noise_scales: list[int] = [1, 3, 5]
+    +fold_unitary_tape(tape: list[GateOp], scale: int): list[GateOp]
+    +invert_readout_error(p_raw: float, readout_err: float): float
+    +extrapolate_zero_noise(lambdas: list[int], exp_vals: list[float]): float
+  }
+
+  class QPURuntimeWrapper {
+    +backend_name: str
+    +dry_run_transpile_only: bool = True
+    +max_molecules: int = 200
+    +token_env_var: str = "IBM_QUANTUM_TOKEN"
+    +transpile_to_heavy_hex(circuit: QuantumCircuit): QuantumCircuit
+    +execute_estimator(circuit: QuantumCircuit, observables: list): dict
+  }
+}
+
+package "hybrid_qnn.featurization & selection" {
+  class MolecularFeaturizer {
+    +radius: int = 2
+    +n_bits: int = 2048
+    +compute_ecfp4(smiles: str): np.ndarray
+    +compute_physicochemical(smiles: str): dict[str, float]
+    +check_lipinski(props: dict): bool
+  }
+
+  class FeatureReducer {
+    +method: str
+    +target_dim: int
+    +scaler_: StandardScaler
+    +pca_: PCA
+    +selected_features_: list[int]
+    +fit(X_train: np.ndarray, y_train: np.ndarray): self
+    +transform(X: np.ndarray): np.ndarray
+    +transform_l2(X: np.ndarray): np.ndarray
+  }
+}
+
+package "hybrid_qnn.baselines & evaluation" {
+  class ClassicalBaselineSuite {
+    +models: dict
+    +fit_and_tune(X_train, y_train, X_val, y_val): dict
+    +evaluate(X_test, y_test): dict
+  }
+
+  class MetricsEvaluator {
+    +n_bootstraps: int = 1000
+    +confidence_level: float = 0.95
+    +compute_metrics(y_true, y_prob): dict[str, float]
+    +compute_stratified_bootstrap_ci(y_true, y_prob): dict[str, tuple[float, float, float]]
+    +compute_compression_drop(auroc_full, auroc_matched): float
+  }
+
+  class RunManifest {
+    +manifest_path: Path
+    +collect_environment_metadata(): dict
+    +hash_file_sha256(path: Path): str
+    +write_manifest(config, results, split_info): void
+  }
+}
+
+' Relationships and associations
+CircuitEngine "1" *-- "many" GateOp : compiles into
+VariationalQuantumClassifier "1" o-- "1" CircuitEngine : drives
+QuantumKernelClassifier "1" o-- "1" CircuitEngine : evaluates states
+ParityValidator ..> GateOp : checks parity of tape
+KrausNoiseSimulator o-- NoiseCalibrationProfile : calibrated by
+ZNEExtrapolator ..> KrausNoiseSimulator : scales noise
+QPURuntimeWrapper ..> ParityValidator : requires verified parity
+FeatureReducer ..> MolecularFeaturizer : consumes features
+VariationalQuantumClassifier ..> FeatureReducer : consumes scaled d-features
+QuantumKernelClassifier ..> FeatureReducer : consumes scaled d-features
+ClassicalBaselineSuite ..> FeatureReducer : evaluates d-D & 2058-D
+MetricsEvaluator ..> VariationalQuantumClassifier : evaluates predictions
+MetricsEvaluator ..> ClassicalBaselineSuite : evaluates predictions
+RunManifest ..> MetricsEvaluator : serializes results
+
+@enduml

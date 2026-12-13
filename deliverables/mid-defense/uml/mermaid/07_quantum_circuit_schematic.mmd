@@ -1,0 +1,64 @@
+flowchart LR
+    %% Quantum Circuit Architecture Schematic
+    subgraph Register["Quantum Register"]
+        Q0["|0⟩ q0"]
+        Q1["|0⟩ q1"]
+        Q2["|0⟩ q2"]
+        Q3["|0⟩ q3"]
+    end
+
+    subgraph Encoding["Feature Map U_enc(x)"]
+        H0["H · Ry(x0)"]
+        H1["H · Ry(x1)"]
+        H2["H · Ry(x2)"]
+        H3["H · Ry(x3)"]
+    end
+
+    subgraph Layer1["Variational Layer 1"]
+        V1_0["Ry(θ0) · Rz(θ1)"]
+        V1_1["Ry(θ2) · Rz(θ3)"]
+        V1_2["Ry(θ4) · Rz(θ5)"]
+        V1_3["Ry(θ6) · Rz(θ7)"]
+    end
+
+    subgraph Entangle1["Linear Entanglement 1"]
+        CNOT01["CNOT (0 → 1)"]
+        CNOT12["CNOT (1 → 2)"]
+        CNOT23["CNOT (2 → 3)"]
+    end
+
+    subgraph Layer2["Variational Layer 2"]
+        V2_0["Ry(θ8) · Rz(θ9)"]
+        V2_1["Ry(θ10) · Rz(θ11)"]
+        V2_2["Ry(θ12) · Rz(θ13)"]
+        V2_3["Ry(θ14) · Rz(θ15)"]
+    end
+
+    subgraph Entangle2["Linear Entanglement 2"]
+        CNOT01_2["CNOT (0 → 1)"]
+        CNOT12_2["CNOT (1 → 2)"]
+        CNOT23_2["CNOT (2 → 3)"]
+    end
+
+    subgraph Measurement["Hermitian Observable"]
+        Z0["⟨Z0⟩ Pauli Readout (Wire 0)"]
+    end
+
+    subgraph ClassicalPost["Classical Readout Mapping"]
+        Sigmoid["P(active) = σ(s · ⟨Z0⟩ + b)"]
+        Decision{"P ≥ 0.50"}
+        Active["Active (1)"]
+        Inactive["Inactive (0)"]
+    end
+
+    Q0 --> H0 --> V1_0 --> CNOT01 --> V2_0 --> CNOT01_2 --> Z0
+    Q1 --> H1 --> V1_1 --> CNOT12 --> V2_1 --> CNOT12_2
+    Q2 --> H2 --> V1_2 --> CNOT23 --> V2_2 --> CNOT23_2
+    Q3 --> H3 --> V1_3 --> V2_3
+
+    CNOT01 -.-> CNOT12 -.-> CNOT23
+    CNOT01_2 -.-> CNOT12_2 -.-> CNOT23_2
+
+    Z0 --> Sigmoid --> Decision
+    Decision -- Yes --> Active
+    Decision -- No --> Inactive

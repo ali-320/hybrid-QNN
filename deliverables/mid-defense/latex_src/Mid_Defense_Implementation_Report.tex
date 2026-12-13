@@ -1,0 +1,205 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{seecs_report}
+
+\begin{document}
+
+\maketitlesheet
+  {Baseline Verification \& Initial Implementation Report}
+  {FYDP-I Mid Defense}
+
+\setupheaders{Baseline Verification \& Implementation Report}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Overview of Mid-Defense Progress}
+
+For the FYDP-I Mid Defense, our goal was to have the full hybrid screening pipeline working end-to-end on real ChEMBL data rather than presenting disconnected prototypes. All six pipeline stages are implemented in \texttt{coding/src/hybrid\_qnn/}, backed by 25 passing automated \texttt{pytest} checks, and verified on 607 curated EGFR compounds (\texttt{CHEMBL203}).
+
+\begin{figure}[H]
+\centering
+\vspace{6pt}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    done/.style={fill=nusttitle!85, draw=ink, rounded corners=1pt},
+    todo/.style={fill=diagramfill, draw=muted, dashed, rounded corners=1pt}
+]
+  \node[anchor=east, font=\footnotesize\bfseries] at (-0.3, 3.0) {Phase};
+  \foreach \lbl/\x in {Oct/0.6, Nov/2.0, Dec/3.4, Jan/4.8, Feb/6.2, Mar/7.6, Apr/9.0} {
+    \node[color=muted] at (\x, 3.0) {\lbl};
+  }
+  \draw[linegray, line width=0.5pt] (-4.4, 2.7) -- (9.7, 2.7);
+  \draw[ink, dashed, line width=0.7pt] (2.5, 0.0) -- (2.5, 2.7);
+  \node[font=\scriptsize, color=muted] at (2.5, -0.3) {Mid Defense (Late Nov)};
+
+  \node[anchor=east] at (-0.3, 2.25) {P1: Proposal \& 3D diagram};
+  \draw[done] (0.0, 2.08) rectangle (1.4, 2.42);
+
+  \node[anchor=east] at (-0.3, 1.65) {P2: Curation \& classical baselines};
+  \draw[done] (0.8, 1.48) rectangle (2.6, 1.82);
+  \draw[todo] (2.7, 1.48) rectangle (4.6, 1.82);
+
+  \node[anchor=east] at (-0.3, 1.05) {P3: 5-map VQC, QSVC \& ablations};
+  \draw[done] (1.4, 0.88) rectangle (2.6, 1.22);
+  \draw[todo] (2.7, 0.88) rectangle (6.6, 1.22);
+
+  \node[anchor=east] at (-0.3, 0.45) {P4--P6: Live QPU, $\text{M}^{\text{pro}}$ \& thesis};
+  \draw[done] (1.8, 0.28) rectangle (2.6, 0.62);
+  \draw[todo] (6.2, 0.28) rectangle (9.5, 0.62);
+\end{tikzpicture}
+\vspace{2pt}
+\caption{Project timeline showing completed FYDP-I work (solid) and remaining FYDP-II sweeps and live hardware runs (dashed).}
+\label{fig:timeline}
+\end{figure}
+
+% ============================================================================
+\section{Version-Controlled Repository}
+
+The project source code is maintained in a public GitHub repository:
+\begin{itemize}
+  \item \textbf{GitHub Repository:} \url{https://github.com/ali-320/hybrid-QNN} (local checkout in \texttt{coding/}, clean at commit \texttt{a8dec1d}).
+  \item \textbf{Interactive 3D Architecture:} \href{https://ali-320.github.io/TechThree/architecture2.html}{\path{ali-320.github.io/TechThree/architecture2.html}}.
+  \item \textbf{Structure:} 15 Python modules across \texttt{src/hybrid\_qnn/} and \texttt{scripts/} ($\approx 2{,}950$ lines of code), 5 \texttt{pytest} files ($453$ lines), \texttt{configs/experiment\_default.toml}, and \texttt{CITATION.cff}.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Commit history leading to the Mid-Defense baseline.}
+\begin{tabularx}{\textwidth}{L{1.8cm} L{2.8cm} Y}
+\toprule
+\textbf{Commit} & \textbf{Area} & \textbf{Summary} \\
+\midrule
+\texttt{504e42a} & Initial setup & Initial proposal documents and project framing. \\
+\texttt{4e01d56} & Architecture & Added 6-stage package layout, \texttt{experiment\_default.toml}, and stage contracts. \\
+\texttt{8006bf6} & Stages 1--3 & Implemented ChEMBL curation, group splits, featurization, and train-only selection. \\
+\texttt{5df2b19} & Stage 5 \& eval & Added classical baseline suite, stratified bootstrap CIs, and compression audit. \\
+\texttt{f968e99} & Protocol & Expanded design to 5 encodings + \texttt{QSVC} and added BibTeX references. \\
+\texttt{ba287c3} & Stage 4 & Implemented 5-encoding \texttt{VQC}, $\pi/2$ parameter-shift training, ablations, and \texttt{QSVC}. \\
+\texttt{64344ed} & Stage 6 & Added $10^{-6}$ PennyLane--Qiskit parity check, Kraus noise simulator, and ZNE folding. \\
+\texttt{760304c} & Benchmark CLI & Added end-to-end \texttt{run\_egfr\_benchmark.py} runner, report tables, and plots. \\
+\texttt{a8dec1d} & Verification & Minor pipeline cleanup and local benchmark verification (\texttt{HEAD}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Initial Module Implementation (MVS)}
+
+\subsection{Curated EGFR Dataset and Group Splits}
+Running Stage 1 on cached ChEMBL records for EGFR (\texttt{CHEMBL203}) removes invalid SMILES and censored inequalities, then aggregates repeated measurements by median $\text{pIC}_{50}$. This produces 607 unique compounds (357 actives and 250 inactives at the $1\ \mu\text{M}$ cutoff $\text{pIC}_{50} \ge 6.0$), with an 80.6\% Lipinski Rule-of-Five pass rate.
+
+Document-level group splitting (\texttt{seed=42}) assigns entire ChEMBL publications (\texttt{doc\_id}) to a single split so congeneric analog series never cross between training and evaluation: 428 molecules (23 publications) in \texttt{train}, 91 molecules (7 publications) in \texttt{val}, and 88 molecules (5 publications) in \texttt{test} (Figure~\ref{fig:eda}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_egfr_dataset_eda.pdf}
+\caption{Curated \texttt{CHEMBL203} potency distribution and zero-overlap publication splits.}
+\label{fig:eda}
+\end{figure}
+
+\subsection{Reproducing the MVS Locally}
+From the \texttt{coding/} directory, the test suite and benchmark run with two commands:
+\begin{lstlisting}[language=bash]
+py -3.11 -m pytest tests/ -v
+py -3.11 scripts/run_egfr_benchmark.py --qubits 8 --epochs 12 --seed 42
+\end{lstlisting}
+
+% ============================================================================
+\section{Baseline Verification and Benchmark Results}
+
+\subsection{Classical, Quantum Kernel, and Variational Comparison}
+Table~\ref{tab:results} and Figure~\ref{fig:bench} report the test-set results from run \path{20261128T162704Z_02708904} ($N_{\text{test}} = 88$). All 95\% confidence intervals are computed via 1,000 stratified bootstrap resamples.
+
+\begin{table}[H]
+\centering
+\small
+\caption{EGFR (\texttt{CHEMBL203}) test-set results on the locked document split (\texttt{seed=42}).}
+\label{tab:results}
+\begin{tabularx}{\textwidth}{Y L{2.4cm} R{1.4cm} C{3.1cm} C{1.0cm} C{1.1cm}}
+\toprule
+\textbf{Model} & \textbf{Features} & \textbf{Params} & \textbf{Test AUROC [95\% CI]} & \textbf{F1} & \textbf{MCC} \\
+\midrule
+Logistic Regression & Full (2058-D) & 2,059 & 0.944 [0.897, 0.981] & 0.850 & 0.733 \\
+Random Forest & Full (2058-D) & 4,702 & 0.920 [0.856, 0.970] & 0.857 & 0.728 \\
+XGBoost / GBDT & Full (2058-D) & 800 & 0.936 [0.875, 0.979] & 0.829 & 0.684 \\
+\addlinespace[3pt]
+Logistic Regression & Matched ($d=8$) & 9 & 0.877 [0.793, 0.947] & 0.829 & 0.684 \\
+Random Forest & Matched ($d=8$) & 5,106 & 0.858 [0.773, 0.938] & 0.847 & 0.704 \\
+XGBoost / GBDT & Matched ($d=8$) & 800 & 0.872 [0.792, 0.943] & 0.850 & 0.733 \\
+\addlinespace[3pt]
+QSVC (Angle kernel) & Matched ($d=8$) & 78 SVs & 0.882 [0.799, 0.949] & 0.791 & 0.573 \\
+QSVC (IQP kernel) & Matched ($d=8$) & 82 SVs & 0.856 [0.767, 0.932] & 0.672 & 0.184 \\
+\addlinespace[3pt]
+VQC (basis, linear CNOT) & Matched ($d=8$) & 34 & 0.222 [0.122, 0.337] & 0.682 & 0.240 \\
+VQC (angle, linear CNOT) & Matched ($d=8$) & 34 & 0.842 [0.749, 0.919] & 0.764 & 0.524 \\
+VQC (angle, no entanglement) & Matched ($d=8$) & 34 & 0.708 [0.597, 0.808] & 0.673 & 0.214 \\
+VQC (amplitude, linear CNOT) & Matched ($d=8$, 3q) & 14 & 0.858 [0.770, 0.936] & 0.847 & 0.704 \\
+VQC (iqp, linear CNOT) & Matched ($d=8$) & 34 & 0.722 [0.617, 0.829] & 0.688 & 0.347 \\
+VQC (iqp, no entanglement) & Matched ($d=8$) & 34 & 0.744 [0.643, 0.842] & 0.716 & 0.354 \\
+VQC (reuploading, linear CNOT) & Matched ($d=8$) & 34 & 0.783 [0.679, 0.878] & 0.720 & 0.388 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig_headline_benchmark.pdf}
+\caption{Test AUROC and 95\% confidence intervals across all evaluated EGFR models.}
+\label{fig:bench}
+\end{figure}
+
+\subsection{Discussion of Empirical Findings}
+First, comparing full 2058-D Logistic Regression (0.944 AUROC) with matched $d=8$ Logistic Regression (0.877 AUROC) isolates a classical compression drop of $\Delta_{\text{comp}} = 0.067$ (Figure~\ref{fig:abl}a). Combining top physicochemical descriptors with PCA axes prevented the severe collapse to 0.63 AUROC seen in Dorsey et al.\ \cite{dorsey2024antimalarial}. On the matched 8-feature space, \texttt{QSVC (Angle)} reaches 0.882 AUROC, matching the classical baselines, while 3-qubit \texttt{VQC (Amplitude)} reaches 0.858 AUROC and 0.847 F1 with only 14 parameters \cite{garg2026potency}. Basis encoding performs poorly (0.222 AUROC) because thresholding at $\pi/2$ discards continuous descriptor values.
+
+Second, the entanglement ablation (Figure~\ref{fig:abl}b) shows why entangling gates matter selectively. Removing ansatz CNOTs drops \texttt{VQC (Angle)} from 0.842 to 0.708 AUROC because Angle encoding uses only single-qubit gates, leaving wires $q_1 \dots q_7$ disconnected from readout $\langle Z_0 \rangle$. Under IQP encoding, neighboring wires are already coupled inside the feature map, so removing ansatz CNOTs does not reduce performance (0.722 vs.\ 0.744) \cite{bowles2024better}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_deconvolution_and_ablations.pdf}
+\caption{(a) Feature-compression loss vs.\ matched $d=8$ performance; (b) entanglement-off ablations.}
+\label{fig:abl}
+\end{figure}
+
+\subsection{Parity Verification and Hardware Noise Rehearsal}
+On the frozen 8-qubit \texttt{VQC (Angle)} checkpoint (14 CNOTs, 4096 shots), statevector parity between big-endian and little-endian Qiskit circuits passed with $\max_i |\Delta \langle Z_0 \rangle| = 2.78 \times 10^{-16} \le 10^{-6}$. Table~\ref{tab:zne} and Figure~\ref{fig:zne} show the three-tier IBM Heron noise rehearsal. Unitary gate-folding ZNE ($\lambda \in \{1, 3, 5\}$) with readout inversion lowered observable error $\text{MAE}(\langle Z_0 \rangle)$ from 0.04367 to 0.01655 (a 62.1\% reduction), keeping $|\Delta \text{AUROC}| = 0.0031$, well below the 0.10 target.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Three-tier fidelity and ZNE rehearsal on the frozen 8-qubit EGFR circuit.}
+\label{tab:zne}
+\begin{tabularx}{\textwidth}{Y C{3.0cm} C{1.0cm} C{1.9cm} C{2.0cm}}
+\toprule
+\textbf{Execution Tier} & \textbf{Test AUROC [95\% CI]} & \textbf{F1} & \textbf{$|\Delta \text{AUROC}|$} & \textbf{$\text{MAE}(\langle Z_0 \rangle)$} \\
+\midrule
+1.\ Ideal statevector ($10^{-16}$ parity) & 0.841 [0.747, 0.920] & 0.764 & 0.0000 & 0.00000 \\
+2.\ Calibrated Heron noise (raw) & 0.841 [0.751, 0.918] & 0.773 & 0.0005 & 0.04367 \\
+3.\ ZNE + readout mitigated & 0.838 [0.743, 0.917] & 0.764 & 0.0031 & 0.01655 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_sample_efficiency_and_zne.pdf}
+\caption{(a) Sample-efficiency curves across training fractions; (b) predicted probability recovery under ZNE.}
+\label{fig:zne}
+\end{figure}
+
+% ============================================================================
+\section{Current Notes and Next Steps for FYDP-II}
+
+Inspecting \texttt{run\_manifest.json} highlights four straightforward tasks as we move into FYDP-II:
+\begin{enumerate}
+  \item \textbf{Virtual environment packages:} In the local Windows run, optional binary wheels (\texttt{rdkit}, \texttt{xgboost}, \texttt{pennylane}, \texttt{qiskit}) were not installed in the base Python interpreter, so the pipeline ran using its built-in deterministic fallbacks (\texttt{smiles\_fallback} and \texttt{sklearn\_gbdt\_fallback}). Installing \texttt{requirements.txt} inside \texttt{.venv} activates native C++ RDKit fingerprints and XGBoost with no code changes.
+  \item \textbf{Full training split on GPU:} \texttt{run\_egfr\_benchmark.py} caps local CPU VQC training at 96 stratified training molecules for speed; running on Colab/GPU will allow training across all 428 molecules and wider qubit counts ($d \in \{12, 16, 24\}$).
+  \item \textbf{ChemProp baseline:} Adding a thin \texttt{chemprop} wrapper to \texttt{classical.py} will complete the fourth classical control from the proposal.
+  \item \textbf{Live IBM Heron run and $\text{M}^{\text{pro}}$ target:} Submitting the frozen checkpoint to \texttt{ibm\_kingston} via \texttt{qpu\_runtime.py} (Gate G2) and repeating the benchmark on SARS-CoV-2 $\text{M}^{\text{pro}}$ (\texttt{CHEMBL4523583}, Gate G3) complete the remaining project milestones.
+\end{enumerate}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

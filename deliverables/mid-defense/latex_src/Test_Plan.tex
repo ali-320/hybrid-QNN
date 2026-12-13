@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{seecs_report}
+
+\begin{document}
+
+\maketitlesheet
+  {Test Plan}
+  {FYDP-I Mid Defense}
+
+\setupheaders{Test Plan}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Introduction and Testing Goals}
+
+This Test Plan describes how the \texttt{hybrid\_qnn} screening pipeline is verified before and after Mid Defense. In machine learning and quantum computing projects, bugs rarely show up as simple syntax crashes. Much more often, a pipeline runs cleanly while leaking test-set variance during PCA, computing approximate gradients incorrectly, or reversing qubit wire order when moving circuits from PennyLane \cite{bergholm2018pennylane} to Qiskit \cite{javadiabhari2024qiskit}.
+
+Our test suite in \texttt{coding/tests/} therefore checks both software behavior (file schemas, configuration invariants, and quota limits) and mathematical correctness (split disjointness, test-perturbation invariance, exact analytical derivatives, positive semi-definite kernels, statevector parity, and ZNE error reduction).
+
+% ============================================================================
+\section{Testing Strategy and Scope}
+
+\subsection{Verification Layers}
+Figure~\ref{fig:testflow} outlines the five test modules executed by \texttt{pytest} alongside the runtime checks that guard IBM Quantum hardware execution.
+
+\begin{figure}[H]
+\centering
+\vspace{6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\footnotesize,
+    tbox/.style={draw=ink, fill=diagramfill, rounded corners=2pt, text width=8.8cm, inner sep=5.5pt, align=left, line width=0.55pt},
+    gbox/.style={draw=ink, fill=white, rounded corners=2pt, text width=4.2cm, inner sep=6.5pt, align=left, line width=0.65pt},
+    arr/.style={-Stealth, line width=0.55pt, color=ink}
+]
+  \node[tbox] (b1) at (0, 3.8) {\textbf{1.\ Config \& Repo Contracts} (\texttt{test\_config\_contract.py})\\Checks required docs, TOML targets, seeds, and SHA-256 hash.};
+  \node[tbox] (b2) at (0, 1.9) {\textbf{2.\ Curation \& Leakage} (\texttt{test\_leakage\_and\_splits.py})\\Checks median dedup, zero group overlap, and train-only scaling.};
+  \node[tbox] (b3) at (0, 0.0) {\textbf{3.\ Baselines \& Metrics} (\texttt{test\_baselines\_and\_evaluation.py})\\Checks 2058-D vs.\ $d$-D runs, bootstrap CIs, and manifests.};
+  \node[tbox] (b4) at (0, -1.9) {\textbf{4.\ Quantum Models} (\texttt{test\_quantum\_models.py})\\Checks 5 encodings, $\pi/2$ parameter-shift gradients, and QSVC.};
+  \node[tbox] (b5) at (0, -3.8) {\textbf{5.\ Parity \& ZNE} (\texttt{test\_hardware\_parity\_and\_zne.py})\\Checks PL--Qiskit parity ($\le 10^{-12}$), gate folding, and ZNE.};
+
+  \node[gbox] (rt) at (7.8, 0.0) {\textbf{Runtime Hardware Guards}\\[5pt]
+    Blocks QPU call if:\\[2pt]
+    $\bullet$ $|\Delta \langle Z_0 \rangle| > 10^{-6}$\\
+    $\bullet$ molecules $> 200$\\
+    $\bullet$ \texttt{dry\_run} flag is on};
+
+  \draw[arr] (b5.east) -| (rt.south);
+  \draw[arr] (b1.east) -| (rt.north);
+\end{tikzpicture}%
+}
+\vspace{2pt}
+\caption{Automated \texttt{pytest} modules and Stage 6 runtime guards.}
+\label{fig:testflow}
+\end{figure}
+
+\subsection{Test Scope and Exclusions}
+All modules under \texttt{src/hybrid\_qnn/} are covered by automated unit and integration tests. Live HTTPS requests to the public ChEMBL API and live QPU job submissions to IBM Quantum are intentionally excluded from routine local \texttt{pytest} runs so tests never fail due to campus network outages or consume the 10-minute monthly QPU quota. Live hardware and second-target ($\text{M}^{\text{pro}}$) runs are scheduled as system validation tests in FYDP-II.
+
+% ============================================================================
+\section{Test Environment and Chemistry Fixture}
+
+\subsection{Local Verification Setup}
+\begin{itemize}
+  \item \textbf{Platform:} Windows 10 (x86\_64, 16 GB RAM), Python 3.11.9, \texttt{pytest} 9.1.1.
+  \item \textbf{Libraries:} \texttt{numpy} 2.4.6, \texttt{pandas} 2.3.3, \texttt{scipy} 1.17.1, \texttt{scikit-learn} 1.9.1.
+  \item \textbf{Isolation:} Temporary directories (\texttt{tmp\_path}) and fixed seeds (\texttt{seed=42}), completing all 25 test items in 21.8 seconds via \texttt{py -3.11 -m pytest tests/ -v}.
+\end{itemize}
+
+\subsection{Offline EGFR Fixture}
+To test chemical edge cases deterministically offline, \texttt{build\_offline\_egfr\_fixture()} builds a 35-row dataset modeled on real ChEMBL EGFR records. It contains 17 active quinazoline/pyrimidine inhibitors (including Gefitinib \texttt{CHEMBL939} entered twice at 33 nM and 41 nM to verify median aggregation, Erlotinib, Afatinib, Lapatinib, and Osimertinib), 16 structurally distinct inactive compounds, one empty SMILES row, and one ambiguous censored measurement (\texttt{> 500 nM}) straddling the $1\ \mu\text{M}$ active cutoff.
+
+% ============================================================================
+\section{Test Case Specifications}
+
+\subsection{Automated Test Suite (\texttt{TC-01} to \texttt{TC-25})}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Config, curation, anti-leakage, and classical baseline test cases.}
+\begin{tabularx}{\textwidth}{L{1.85cm} L{2.15cm} Y C{1.45cm}}
+\toprule
+\textbf{Test ID} & \textbf{Req.\ ID} & \textbf{Verification Check} & \textbf{Status} \\
+\midrule
+\texttt{TC-01} & \texttt{FR-17} & Verifies all core documentation, protocol, and BibTeX files exist and are non-empty. & Pass \\
+\texttt{TC-02} & \texttt{FR-01..16} & Validates \texttt{experiment\_default.toml} targets, qubit bounds ($4\text{--}30$), 5 encodings, 4 controls, and SHA-256 hashing. & Pass \\
+\texttt{TC-03} & \texttt{FR-02..03} & Confirms bad SMILES and \texttt{> 500 nM} rows are dropped and duplicate \texttt{CHEMBL939} entries collapse to median $\text{pIC}_{50} \approx 7.43$. & Pass \\
+\texttt{TC-04..05} & \texttt{FR-04} & Parametrized over \texttt{document} and \texttt{scaffold} strategies; verifies zero molecule or group overlap across splits. & 2/2 Pass \\
+\texttt{TC-06} & \texttt{FR-04} & Injects a shared \texttt{DOC\_101} compound across train and test; confirms \texttt{audit\_split\_leakage()} raises an \texttt{AssertionError}. & Pass \\
+\texttt{TC-07} & \texttt{FR-06..07}, \texttt{NFR-01} & Adds $+10{,}000$ to all test descriptors and flips all test bits before Stage 3; proves \texttt{X\_train} and \texttt{X\_val} stay identical within $10^{-12}$. & Pass \\
+\texttt{TC-08} & \texttt{FR-17} & Checks stratified bootstrap 95\% CI bounds ($\text{low} \le \text{value} \le \text{high}$) and compression-delta arithmetic. & Pass \\
+\texttt{TC-09} & \texttt{FR-13}, \texttt{FR-17} & Runs LR, RF, and XGBoost on both 2058-D and $d=8$ views, train-fraction curves, and \texttt{run\_manifest.json} logging. & Pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Quantum model, gradient, parity, and ZNE test cases.}
+\begin{tabularx}{\textwidth}{L{1.85cm} L{2.15cm} Y C{1.45cm}}
+\toprule
+\textbf{Test ID} & \textbf{Req.\ ID} & \textbf{Verification Check} & \textbf{Status} \\
+\midrule
+\texttt{TC-10..14} & \texttt{FR-09..10} & Parametrized over all 5 encodings; trains $L=2$ VQC and checks valid probability outputs summing to $1.0$. & 5/5 Pass \\
+\texttt{TC-15} & \texttt{FR-10} & Verifies analytical $\pi/2$ parameter-shift gradients match central finite differences within $10^{-8}$. & Pass \\
+\texttt{TC-16} & \texttt{FR-10}, \texttt{FR-12} & Verifies \texttt{entanglement="none"} removes all CNOTs while keeping parameter count fixed, and checks JSON checkpoint reload. & Pass \\
+\texttt{TC-17} & \texttt{FR-11} & Verifies the IQP fidelity Gram matrix is symmetric, unit-diagonal, positive semi-definite, and trains \texttt{QSVC}. & Pass \\
+\texttt{TC-18..22} & \texttt{FR-14} & Parametrized over all 5 encodings with random asymmetric weights; proves PennyLane big-endian and Qiskit little-endian $\langle Z_0 \rangle$ match within $10^{-12}$. & 5/5 Pass \\
+\texttt{TC-23} & \texttt{FR-14} & Confirms \texttt{ParityVerificationError} is raised whenever tolerance is violated. & Pass \\
+\texttt{TC-24} & \texttt{FR-15} & Proves unitary folding $G(G^\dagger G)^k$ at $\lambda \in \{1,3,5\}$ leaves noiseless $\langle Z_0 \rangle$ unchanged within $10^{-12}$. & Pass \\
+\texttt{TC-25} & \texttt{FR-15} & Confirms ZNE + readout inversion reduces observable MAE under both Heron and Eagle Kraus noise profiles. & Pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Planned FYDP-II System Tests (\texttt{TC-26} to \texttt{TC-29})}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Scheduled FYDP-II system and hardware validation tests.}
+\begin{tabularx}{\textwidth}{L{1.6cm} L{2.8cm} Y L{2.2cm}}
+\toprule
+\textbf{Test ID} & \textbf{Focus Area} & \textbf{Acceptance Criterion} & \textbf{Target Window} \\
+\midrule
+\texttt{TC-26} & Full binary stack & Run EGFR benchmark in \texttt{.venv} with C++ \texttt{rdkit}, \texttt{xgboost}, and \texttt{chemprop} wheels installed. & Jan 2027 \\
+\texttt{TC-27} & Runtime quota guard & Confirm $>200$ molecules raises \texttt{ValueError} before token use; verify level-3 ISA transpilation on 88 test molecules. & Feb 2027 \\
+\texttt{TC-28} & Live IBM Heron QPU & Execute frozen 8-qubit circuit on \texttt{ibm\_kingston} ($4096$ shots, ZNE off vs.\ on) and log \texttt{job\_id} and fidelity gap. & Mar 2027 (G2) \\
+\texttt{TC-29} & $\text{M}^{\text{pro}}$ generalization & Run full document + scaffold splits across seeds \texttt{[42, 123, 456]} on \texttt{CHEMBL4523583}. & Apr 2027 (G3) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Suspension Criteria and Traceability}
+
+Any code change must pass all 25 automated \texttt{pytest} checks before benchmark tables are regenerated. During runtime, execution halts immediately if (a) \path{audit_split_leakage()} detects any shared molecule or publication group across splits, (b) PennyLane-to-Qiskit expectation parity drifts beyond $10^{-6}$, or (c) more than 200 test molecules are passed to \path{submit_frozen_circuit_to_ibm_qpu()}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Traceability from SRS requirements to automated test modules.}
+\begin{tabularx}{\textwidth}{L{2.5cm} L{3.5cm} L{1.9cm} Y}
+\toprule
+\textbf{Requirements} & \textbf{Subsystem} & \textbf{Test IDs} & \textbf{Test File} \\
+\midrule
+\texttt{FR-01}--\texttt{FR-04} & Ingestion \& splits & \texttt{TC-03..06} & \path{tests/test_leakage_and_splits.py} \\
+\texttt{FR-05}--\texttt{FR-08}, \texttt{NFR-01} & Featurization \& selection & \texttt{TC-07} & \path{tests/test_leakage_and_splits.py} \\
+\texttt{FR-09}--\texttt{FR-12} & Quantum VQC, QSVC, ablations & \texttt{TC-10..17} & \path{tests/test_quantum_models.py} \\
+\texttt{FR-13}, \texttt{FR-17} & Classical baselines \& CIs & \texttt{TC-08..09} & \path{tests/test_baselines_and_evaluation.py} \\
+\texttt{FR-14}--\texttt{FR-16} & Parity, Kraus noise \& ZNE & \texttt{TC-18..25} & \path{tests/test_hardware_parity_and_zne.py} \\
+\texttt{NFR-02}--\texttt{NFR-05} & Protocol \& manifests & \texttt{TC-01..02} & \path{tests/test_config_contract.py} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
