@@ -2,7 +2,7 @@
 
 This directory contains the complete set of mid-defense deliverables prepared for the **NUST–SEECS Final Year Design Project (FYDP-I) Mid Defense (Weeks 14–15)**.
 
-All deliverables have been developed to fulfill the **NUST SEECS FYDP Mid-Defense Evaluation Rubric (BESE Batch)** at the **"Excellent (5)"** standard across all criteria:
+All deliverables target the **NUST SEECS FYDP Mid-Defense Evaluation Rubric (BESE Batch)**:
 - **Criterion 1 (PLO 2):** Requirements Engineering (FR/NFR)
 - **Criterion 2 (PLO 3):** System Design and Architectural Pattern
 - **Criterion 3 (PLO 4):** Test Plan & Evaluation Strategy
@@ -13,82 +13,100 @@ All deliverables have been developed to fulfill the **NUST SEECS FYDP Mid-Defens
 
 ---
 
-## 1. Primary Mid-Defense Documents (Microsoft Word & PDF)
+## 0. Source of truth: LaTeX
 
-Both **Microsoft Word (`.docx`)** and **LaTeX-compiled PDF** versions of all four deliverables are provided:
+**`latex_src/*.tex` is the single source for every document in this directory.**
+The tracked `.pdf` files are build outputs of those sources, compiled with pdfLaTeX.
 
-| Document File (`.docx` & `.pdf`) | Rubric Criteria | Primary Content & Scope |
-|---|---|---|
-| **`SRS_and_Literature_Review.docx`**<br/>`SRS_and_Literature_Review.pdf` | **PLO 2, PLO 10, GA-7** | Comprehensive 2023–2026 QML & QSAR literature review; Prioritized MoSCoW Functional Requirements (FR-01..17); Non-Functional Requirements (NFR-01..06); Bidirectional Requirements Traceability Matrix; UML Use Case & System Context Diagram. |
-| **`System_Design_Specification.docx`**<br/>`System_Design_Specification.pdf` | **PLO 3, PLO 10, GA-7** | Six-stage Pipe-and-Filter architecture; Strategy, Facade & Factory patterns; Detailed OOP Class Diagram; Quantum circuit schematic & causal light-cone proof; Endianness translation & Kraus noise; Sequence diagram; Physical deployment diagram. |
-| **`Test_Plan.docx`**<br/>`Test_Plan.pdf` | **PLO 4, PLO 10, GA-7** | Automated pytest harness (25 tests in <25s); 35-compound deterministic chemistry fixture; Detailed test case specs (TC-01..25); Mathematical invariant verification; Quality risk matrix; FYDP-II system test plan (TC-26..29). |
-| **`Mid_Defense_Implementation_Report.docx`**<br/>`Mid_Defense_Implementation_Report.pdf` | **PLO 5, PLO 10, PLO 11, GA-7** | GitHub repo status (`a8dec1d`); Git commit history; 607-compound curated EGFR MVS dataset; Comparative benchmark table with 1,000-sample bootstrap 95% CIs; Deconvolution of classical compression drop vs. quantum performance; Heron noise rehearsal with ZNE; Comprehensive FYDP-II WBS & Gantt roadmap. |
+Microsoft Word (`.docx`) output and its generator scripts were removed on 2026-12-11.
+They were a second, independent copy of the same prose and had already begun to drift from
+the LaTeX. Edit the `.tex`, recompile, and commit both the `.tex` and the regenerated `.pdf`
+so that every wording change is visible in the diff.
+
+---
+
+## 1. Primary Mid-Defense Documents
+
+| LaTeX source (`latex_src/`) | Compiled output | Rubric Criteria | Primary Content & Scope |
+|---|---|---|---|
+| `SRS_and_Literature_Review.tex` | `SRS_and_Literature_Review.pdf` | **PLO 2, PLO 10, GA-7** | 2023–2026 QML & QSAR literature review; Prioritized MoSCoW Functional Requirements (FR-01..17); Non-Functional Requirements (NFR-01..06); Bidirectional Requirements Traceability Matrix; UML Use Case & System Context Diagram. |
+| `System_Design_Specification.tex` | `System_Design_Specification.pdf` | **PLO 3, PLO 10, GA-7** | Six-stage Pipe-and-Filter architecture; Strategy, Facade & Factory patterns; Detailed OOP Class Diagram; Quantum circuit schematic & causal light-cone proof; Endianness translation & Kraus noise; Sequence diagram; Physical deployment diagram. |
+| `Test_Plan.tex` | `Test_Plan.pdf` | **PLO 4, PLO 10, GA-7** | Automated pytest harness; deterministic chemistry fixture; Detailed test case specs (TC-01..25); Mathematical invariant verification; Quality risk matrix; FYDP-II system test plan (TC-26..29). |
+| `Mid_Defense_Implementation_Report.tex` | `Mid_Defense_Implementation_Report.pdf` | **PLO 5, PLO 10, PLO 11, GA-7** | GitHub repo status; Git commit history; curated EGFR dataset; Comparative benchmark table with bootstrap 95% CIs; Deconvolution of classical compression drop vs. quantum performance; Heron noise rehearsal with ZNE; FYDP-II WBS & Gantt roadmap. |
+
+Shared LaTeX assets live alongside the sources:
+
+```
+latex_src/
+├── seecs_report.sty                # Shared NUST SEECS preamble, colours and float styles
+├── references.bib                  # Bibliography
+└── figures/
+    ├── nust_logo.png               # Title-page logo (used by seecs_report.sty)
+    ├── fig_headline_benchmark.pdf / .png
+    ├── fig_deconvolution_and_ablations.pdf / .png
+    ├── fig_egfr_dataset_eda.pdf / .png
+    └── fig_sample_efficiency_and_zne.pdf / .png
+```
+
+The documents embed the vector `.pdf` figures; the `.png` copies are kept for slides and
+for the GitHub preview of this directory.
+
+The UML diagrams inside the documents are drawn inline in **TikZ**, so the four `.tex` files
+compile without the `uml/` assets below.
 
 ---
 
 ## 2. UML Diagram Specifications & Compiled Assets (`uml/`)
 
-All diagrams are provided in human-readable, standard UML source formats (**PlantUML `.puml`** and **Mermaid `.mmd`**), along with high-resolution compiled PNG graphics:
+Standalone diagram sources in two standard formats (**PlantUML `.puml`** and
+**Mermaid `.mmd`**) plus compiled PNGs, for slides, the wiki and design review:
 
 ```
-Non Coding/Mid defence docs/uml/
+uml/
 ├── compile_uml.py                 # One-click compiler script (Kroki REST API)
 ├── README.md                      # Diagram catalog & user guide
-├── plantuml/                      # Standard PlantUML source code (.puml)
-│   ├── 01_system_context_use_case.puml
-│   ├── 02_pipeline_component_architecture.puml
-│   ├── 03_detailed_class_diagram.puml
-│   ├── 04_stage6_hardware_sequence_diagram.puml
-│   ├── 05_activity_data_processing_pipeline.puml
-│   ├── 06_test_framework_architecture.puml
-│   ├── 07_quantum_circuit_schematic.puml
-│   ├── 08_system_deployment_diagram.puml
-│   └── 09_project_execution_gantt.puml
-├── mermaid/                       # Standard Mermaid source code (.mmd)
-│   ├── 01_system_context_use_case.mmd
-│   ├── 02_pipeline_component_architecture.mmd
-│   ├── 03_detailed_class_diagram.mmd
-│   ├── 04_stage6_hardware_sequence_diagram.mmd
-│   ├── 05_activity_data_processing_pipeline.mmd
-│   ├── 06_test_framework_architecture.mmd
-│   ├── 07_quantum_circuit_schematic.mmd
-│   ├── 08_system_deployment_diagram.mmd
-│   └── 09_project_execution_gantt.mmd
-└── compiled_png/                  # High-resolution compiled PNG graphics (embedded in Word docs)
-    ├── 01_system_context_use_case.png
-    ├── 02_pipeline_component_architecture.png
-    ├── 03_detailed_class_diagram.png
-    ├── 04_stage6_hardware_sequence_diagram.png
-    ├── 05_activity_data_processing_pipeline.png
-    ├── 06_test_framework_architecture.png
-    ├── 07_quantum_circuit_schematic.png
-    ├── 08_system_deployment_diagram.png
-    └── 09_project_execution_gantt.png
+├── plantuml/                      # PlantUML sources (.puml)   -- 9 diagrams
+├── mermaid/                       # Mermaid sources (.mmd)     -- 9 diagrams
+└── compiled_png/                  # Compiled PNG graphics      -- 9 diagrams
 ```
+
+Diagrams 01–09: system context & use case, pipeline component architecture, detailed class
+diagram, Stage 6 hardware sequence, activity/data-processing pipeline, test framework
+architecture, quantum circuit schematic, deployment diagram, project execution Gantt.
 
 ---
 
 ## 3. Automation Scripts (`scripts/`)
 
-- **`scripts/generate_docx_reports.py`**: Compiles all four Word (`.docx`) documents with professional NUST typography, metadata title pages, callouts, and embedded figures.
+- **`scripts/generate_mid_defense_figures.py`**: Generates the vector PDF and PNG benchmark
+  plots in `latex_src/figures/` from experimental results.
 - **`uml/compile_uml.py`**: Compiles all `.puml` and `.mmd` diagrams into high-resolution PNGs.
-- **`scripts/generate_mid_defense_figures.py`**: Generates publication-grade academic vector PDF and PNG plots from experimental benchmark results.
 
 ---
 
-## 4. How to Regenerate All Deliverables
+## 4. How to Rebuild
 
-### To recompile all UML diagrams:
+Run from the repository root.
+
+### Recompile one document (from `latex_src/`, twice, so cross-references resolve):
 ```bash
-py "Non Coding/Mid defence docs/uml/compile_uml.py"
+cd deliverables/mid-defense/latex_src
+pdflatex -interaction=nonstopmode SRS_and_Literature_Review.tex
+pdflatex -interaction=nonstopmode SRS_and_Literature_Review.tex
+```
+Move the resulting `.pdf` up one level, replacing the tracked copy.
+
+### Regenerate the benchmark figures:
+```bash
+py deliverables/mid-defense/scripts/generate_mid_defense_figures.py
 ```
 
-### To regenerate all Word documents (`.docx`):
+### Recompile all UML diagrams:
 ```bash
-py "Non Coding/Mid defence docs/scripts/generate_docx_reports.py"
+py deliverables/mid-defense/uml/compile_uml.py
 ```
 
-### To run the automated pytest verification test suite (25 tests):
+### Run the automated pytest verification suite:
 ```bash
-py -m pytest coding/tests/ -v
+py -m pytest tests/ -v
 ```
