@@ -1,0 +1,36 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam dpi 220
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam padding 3
+skinparam ArrowColor #1F3B57
+skinparam ArrowFontColor #44525E
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BorderColor #003366
+  BackgroundColor #EEF3F8
+  FontColor #102A43
+  BorderThickness 1.2
+}
+
+skinparam rectangle<<guard>> {
+  BackgroundColor #FDF3E7
+  BorderColor #B5651D
+  BorderThickness 1.6
+}
+left to right direction
+
+rectangle "<b>1. Config & Repo Contracts</b>  <size:11>(test_config_contract.py)</size>\n<size:11><color:#52616B>Required docs, TOML targets, seeds, SHA-256 hash</color></size>" as b1
+rectangle "<b>2. Curation & Leakage</b>  <size:11>(test_leakage_and_splits.py)</size>\n<size:11><color:#52616B>Median dedup, zero group overlap, train-only scaling</color></size>" as b2
+rectangle "<b>3. Baselines & Metrics</b>  <size:11>(test_baselines_and_evaluation.py)</size>\n<size:11><color:#52616B>2058-D vs. d-D runs, bootstrap CIs, manifests</color></size>" as b3
+rectangle "<b>4. Quantum Models</b>  <size:11>(test_quantum_models.py)</size>\n<size:11><color:#52616B>5 encodings, pi/2 parameter-shift gradients, QSVC</color></size>" as b4
+rectangle "<b>5. Parity & ZNE</b>  <size:11>(test_hardware_parity_and_zne.py)</size>\n<size:11><color:#52616B>PL-Qiskit parity (<= 1e-12), gate folding, ZNE</color></size>" as b5
+
+rectangle "<b>Runtime Hardware Guards</b>\n\n<size:11>Blocks the QPU call if:</size>\n<size:11>•  |delta <Z0>| > 1e-6</size>\n<size:11>•  molecules > 200</size>\n<size:11>•  dry_run flag is on</size>" as rt <<guard>>
+
+b1 --> rt
+b5 --> rt
+@enduml

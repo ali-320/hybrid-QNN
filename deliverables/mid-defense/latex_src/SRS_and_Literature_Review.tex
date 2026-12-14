@@ -89,27 +89,7 @@ The software is structured as an offline-capable Python 3.11 package (\texttt{hy
 
 \begin{figure}[H]
 \centering
-\vspace{4pt}
-\begin{tikzpicture}[
-    font=\small,
-    box/.style={draw=ink, fill=diagramfill, rounded corners=2pt, minimum width=3.2cm, minimum height=1.1cm, align=center, line width=0.55pt},
-    mainbox/.style={draw=ink, fill=white, rounded corners=2pt, minimum width=4.8cm, minimum height=2.6cm, align=center, line width=0.75pt},
-    arr/.style={-Stealth, line width=0.6pt, color=ink}
-]
-  \node[box] (chembl) at (-5.2, 0.75) {ChEMBL REST API\\{\footnotesize IC50 / EC50 records}};
-  \node[box] (cfg) at (-5.2, -0.85) {TOML Config\\{\footnotesize Seeds, cutoffs, dims}};
-
-  \node[mainbox] (core) at (0, 0) {\textbf{\texttt{hybrid\_qnn} Pipeline}\\[4pt]{\footnotesize Classical curation \& splits}\\{\footnotesize VQC, QSVC \& baselines}\\{\footnotesize Parity \& ZNE verification}};
-
-  \node[box] (ibm) at (5.2, 0.75) {IBM Quantum\\{\footnotesize Frozen circuit QPU run}};
-  \node[box] (out) at (5.2, -0.85) {Result Artifacts\\{\footnotesize CSV, plots, manifest}};
-
-  \draw[arr] (chembl.east) -- (core.west |- chembl.east);
-  \draw[arr] (cfg.east) -- (core.west |- cfg.east);
-  \draw[arr] (core.east |- ibm.west) -- (ibm.west);
-  \draw[arr] (core.east |- out.west) -- (out.west);
-\end{tikzpicture}
-\vspace{2pt}
+\includegraphics[width=\textwidth]{figures/fig_context.png}
 \caption{Context boundary of the \texttt{hybrid\_qnn} screening benchmark.}
 \label{fig:context}
 \end{figure}

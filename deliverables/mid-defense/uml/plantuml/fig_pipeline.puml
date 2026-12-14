@@ -1,0 +1,49 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam dpi 220
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam padding 3
+skinparam ArrowColor #1F3B57
+skinparam ArrowFontColor #44525E
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BorderColor #003366
+  BackgroundColor #EEF3F8
+  FontColor #102A43
+  BorderThickness 1.2
+}
+
+skinparam rectangle<<track>> {
+  BackgroundColor #FFFFFF
+  BorderColor #003366
+}
+skinparam rectangle<<eval>> {
+  BackgroundColor #E8F0F7
+  BorderColor #003366
+  BorderThickness 2.0
+}
+
+rectangle "<b>Stage 1: Ingestion</b>\n<size:11>Curate & group split</size>" as s1
+rectangle "<b>Stage 2: Featurize</b>\n<size:11>ECFP4 + 10 descriptors</size>" as s2
+rectangle "<b>Stage 3: Selection</b>\n<size:11>Train-only PCA / rank</size>" as s3
+
+rectangle "<b>Stage 5a: Full Classical</b>\n<size:11>LR, RF, XGBoost (2058-D)</size>" as cfull <<track>>
+rectangle "<b>Stage 5b: Matched Classical</b>\n<size:11>LR, RF, XGBoost (d-D)</size>" as cmatch <<track>>
+rectangle "<b>Stage 4: Quantum</b>\n<size:11>5-map VQC, QSVC & ablations</size>" as qml <<track>>
+rectangle "<b>Stage 6: Hardware & ZNE</b>\n<size:11>1e-6 parity -> Heron noise / QPU</size>" as hw <<track>>
+
+rectangle "<b>Evaluation & Provenance</b>  <size:11>(evaluation/, reproducibility/)</size>\n<size:11>AUROC, F1, MCC  ·  95% bootstrap CIs  ·  compression drop vs. quantum delta</size>" as ev <<eval>>
+
+s1 -right-> s2
+s2 -right-> s3
+s2 --> cfull
+s3 --> cmatch
+s3 --> qml
+qml --> hw
+cfull --> ev
+cmatch --> ev
+hw --> ev
+@enduml

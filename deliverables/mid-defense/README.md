@@ -42,17 +42,25 @@ latex_src/
 ├── references.bib                  # Bibliography
 └── figures/
     ├── nust_logo.png               # Title-page logo (used by seecs_report.sty)
-    ├── fig_headline_benchmark.pdf / .png
+    ├── fig_headline_benchmark.pdf / .png          # Result plots (matplotlib)
     ├── fig_deconvolution_and_ablations.pdf / .png
     ├── fig_egfr_dataset_eda.pdf / .png
-    └── fig_sample_efficiency_and_zne.pdf / .png
+    ├── fig_sample_efficiency_and_zne.pdf / .png
+    ├── fig_context.png              # Document diagrams (PlantUML)
+    ├── fig_pipeline.png
+    ├── fig_classes.png
+    ├── fig_stage6_sequence.png
+    ├── fig_test_framework.png
+    └── fig_timeline.png
 ```
 
-The documents embed the vector `.pdf` figures; the `.png` copies are kept for slides and
-for the GitHub preview of this directory.
+For the result plots the documents embed the vector `.pdf`; the `.png` copies are kept for
+slides and for the GitHub preview of this directory.
 
-The UML diagrams inside the documents are drawn inline in **TikZ**, so the four `.tex` files
-compile without the `uml/` assets below.
+The six document diagrams are rendered from `uml/plantuml/fig_*.puml` by
+`scripts/render_doc_figures.py`. Edit the `.puml`, re-run that script, then recompile the
+affected `.tex`. The only figure still drawn inline is the quantum circuit in the SDS, which
+is TikZ because PlantUML cannot express qubit wires and gates.
 
 ---
 
@@ -80,7 +88,10 @@ architecture, quantum circuit schematic, deployment diagram, project execution G
 
 - **`scripts/generate_mid_defense_figures.py`**: Generates the vector PDF and PNG benchmark
   plots in `latex_src/figures/` from experimental results.
-- **`uml/compile_uml.py`**: Compiles all `.puml` and `.mmd` diagrams into high-resolution PNGs.
+- **`scripts/render_doc_figures.py`**: Renders `uml/plantuml/fig_*.puml` into
+  `latex_src/figures/*.png` — the six diagrams embedded in the documents.
+- **`uml/compile_uml.py`**: Compiles the standalone `.puml` and `.mmd` diagram catalog in
+  `uml/` into `uml/compiled_png/`, for slides and the wiki. Not used by the documents.
 
 ---
 
@@ -88,17 +99,31 @@ architecture, quantum circuit schematic, deployment diagram, project execution G
 
 Run from the repository root.
 
-### Recompile one document (from `latex_src/`, twice, so cross-references resolve):
+### Recompile one document
+
+The documents use BibTeX, so the full four-pass sequence is required — running
+`pdflatex` alone leaves citations rendered as `[?]`:
+
 ```bash
 cd deliverables/mid-defense/latex_src
-pdflatex -interaction=nonstopmode SRS_and_Literature_Review.tex
-pdflatex -interaction=nonstopmode SRS_and_Literature_Review.tex
+pdflatex -interaction=nonstopmode System_Design_Specification.tex
+bibtex   System_Design_Specification
+pdflatex -interaction=nonstopmode System_Design_Specification.tex
+pdflatex -interaction=nonstopmode System_Design_Specification.tex
 ```
-Move the resulting `.pdf` up one level, replacing the tracked copy.
+
+Move the resulting `.pdf` up one level, replacing the tracked copy, and delete the
+`.aux`, `.log`, `.out`, `.toc`, `.bbl` and `.blg` build artifacts.
 
 ### Regenerate the benchmark figures:
 ```bash
 py deliverables/mid-defense/scripts/generate_mid_defense_figures.py
+```
+
+### Re-render the document diagrams (after editing any `uml/plantuml/fig_*.puml`):
+```bash
+cd deliverables/mid-defense
+py scripts/render_doc_figures.py
 ```
 
 ### Recompile all UML diagrams:

@@ -1,0 +1,30 @@
+@startgantt
+skinparam backgroundColor #FFFFFF
+skinparam dpi 220
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+
+printscale monthly
+Project starts 2026-10-01
+
+[P1: Proposal & 3D diagram] starts 2026-10-01 and lasts 31 days
+[P1: Proposal & 3D diagram] is colored in #003366
+
+[P2: Curation & classical baselines] starts 2026-10-20 and lasts 55 days
+[P2: Curation & classical baselines] is colored in #003366
+[P2: continued work] starts 2026-12-15 and lasts 46 days
+[P2: continued work] is colored in #C3D4E3
+
+[P3: 5-map VQC, QSVC & ablations] starts 2026-11-05 and lasts 40 days
+[P3: 5-map VQC, QSVC & ablations] is colored in #003366
+[P3: sweeps & tuning] starts 2026-12-15 and lasts 100 days
+[P3: sweeps & tuning] is colored in #C3D4E3
+
+[P4-P6: Live QPU, Mpro & thesis] starts 2026-11-20 and lasts 25 days
+[P4-P6: Live QPU, Mpro & thesis] is colored in #003366
+[P4-P6: remaining] starts 2027-02-15 and lasts 75 days
+[P4-P6: remaining] is colored in #C3D4E3
+
+[Mid Defense] happens 2026-12-15
+@endgantt

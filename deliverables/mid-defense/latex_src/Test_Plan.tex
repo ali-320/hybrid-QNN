@@ -27,31 +27,7 @@ Figure~\ref{fig:testflow} outlines the five test modules executed by \texttt{pyt
 
 \begin{figure}[H]
 \centering
-\vspace{6pt}
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    font=\footnotesize,
-    tbox/.style={draw=ink, fill=diagramfill, rounded corners=2pt, text width=8.8cm, inner sep=5.5pt, align=left, line width=0.55pt},
-    gbox/.style={draw=ink, fill=white, rounded corners=2pt, text width=4.2cm, inner sep=6.5pt, align=left, line width=0.65pt},
-    arr/.style={-Stealth, line width=0.55pt, color=ink}
-]
-  \node[tbox] (b1) at (0, 3.8) {\textbf{1.\ Config \& Repo Contracts} (\texttt{test\_config\_contract.py})\\Checks required docs, TOML targets, seeds, and SHA-256 hash.};
-  \node[tbox] (b2) at (0, 1.9) {\textbf{2.\ Curation \& Leakage} (\texttt{test\_leakage\_and\_splits.py})\\Checks median dedup, zero group overlap, and train-only scaling.};
-  \node[tbox] (b3) at (0, 0.0) {\textbf{3.\ Baselines \& Metrics} (\texttt{test\_baselines\_and\_evaluation.py})\\Checks 2058-D vs.\ $d$-D runs, bootstrap CIs, and manifests.};
-  \node[tbox] (b4) at (0, -1.9) {\textbf{4.\ Quantum Models} (\texttt{test\_quantum\_models.py})\\Checks 5 encodings, $\pi/2$ parameter-shift gradients, and QSVC.};
-  \node[tbox] (b5) at (0, -3.8) {\textbf{5.\ Parity \& ZNE} (\texttt{test\_hardware\_parity\_and\_zne.py})\\Checks PL--Qiskit parity ($\le 10^{-12}$), gate folding, and ZNE.};
-
-  \node[gbox] (rt) at (7.8, 0.0) {\textbf{Runtime Hardware Guards}\\[5pt]
-    Blocks QPU call if:\\[2pt]
-    $\bullet$ $|\Delta \langle Z_0 \rangle| > 10^{-6}$\\
-    $\bullet$ molecules $> 200$\\
-    $\bullet$ \texttt{dry\_run} flag is on};
-
-  \draw[arr] (b5.east) -| (rt.south);
-  \draw[arr] (b1.east) -| (rt.north);
-\end{tikzpicture}%
-}
-\vspace{2pt}
+\includegraphics[width=\textwidth]{figures/fig_test_framework.png}
 \caption{Automated \texttt{pytest} modules and Stage 6 runtime guards.}
 \label{fig:testflow}
 \end{figure}

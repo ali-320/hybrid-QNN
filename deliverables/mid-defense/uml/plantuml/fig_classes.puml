@@ -1,0 +1,61 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam dpi 220
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam padding 3
+skinparam ArrowColor #1F3B57
+skinparam ArrowFontColor #44525E
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BorderColor #003366
+  BackgroundColor #EEF3F8
+  FontColor #102A43
+  BorderThickness 1.2
+}
+
+skinparam class {
+  BorderColor #003366
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0F7
+  FontColor #102A43
+  AttributeFontColor #35506B
+  AttributeFontSize 12
+  BorderThickness 1.2
+}
+hide circle
+
+class GateOp <<frozen dataclass>> {
+  name : str
+  wires : tuple[int, ...]
+  param : float | tuple | None
+}
+
+class VariationalQuantumClassifier {
+  encoding, n_layers, entanglement
+  weights_, scale_, bias_
+  --
+  fit(X, y)
+  predict_proba(X)
+  save_frozen_checkpoint(path)
+}
+
+class QuantumKernelClassifier {
+  encoding, c_grid, svc_
+  --
+  fit(X_tr, y_tr, X_val, y_val)
+  predict_proba(X)
+}
+
+class NoiseCalibrationProfile {
+  t1_us, t2_us
+  gate_time_1q, gate_time_2q
+  error_1q, error_2q, readout_error
+}
+
+VariationalQuantumClassifier --> GateOp : builds tape
+QuantumKernelClassifier --> GateOp : encodes states
+NoiseCalibrationProfile --> VariationalQuantumClassifier : evaluates
+@enduml

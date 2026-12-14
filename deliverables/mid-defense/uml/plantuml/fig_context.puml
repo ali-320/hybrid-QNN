@@ -1,0 +1,38 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam dpi 220
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam padding 3
+skinparam ArrowColor #1F3B57
+skinparam ArrowFontColor #44525E
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BorderColor #003366
+  BackgroundColor #EEF3F8
+  FontColor #102A43
+  BorderThickness 1.2
+}
+
+left to right direction
+skinparam rectangle<<core>> {
+  BackgroundColor #FFFFFF
+  BorderColor #003366
+  BorderThickness 2.2
+}
+
+rectangle "ChEMBL REST API\n<size:11><color:#52616B>IC50 / EC50 activity records</color></size>" as chembl
+rectangle "TOML Configuration\n<size:11><color:#52616B>Seeds, cutoffs, dimensions</color></size>" as cfg
+
+rectangle "<b>hybrid_qnn Pipeline</b>\n\n<size:11>Classical curation & splits</size>\n<size:11>VQC, QSVC & baselines</size>\n<size:11>Parity & ZNE verification</size>" as core <<core>>
+
+rectangle "IBM Quantum\n<size:11><color:#52616B>Frozen circuit QPU run</color></size>" as ibm
+rectangle "Result Artifacts\n<size:11><color:#52616B>CSV, plots, manifest</color></size>" as out
+
+chembl --> core
+cfg --> core
+core --> ibm
+core --> out
+@enduml

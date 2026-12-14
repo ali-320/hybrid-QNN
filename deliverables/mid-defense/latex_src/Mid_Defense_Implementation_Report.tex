@@ -19,37 +19,8 @@ For the FYDP-I Mid Defense, our goal was to have the full hybrid screening pipel
 
 \begin{figure}[H]
 \centering
-\vspace{6pt}
-\begin{tikzpicture}[
-    font=\footnotesize,
-    done/.style={fill=nusttitle!85, draw=ink, rounded corners=1pt},
-    todo/.style={fill=diagramfill, draw=muted, dashed, rounded corners=1pt}
-]
-  \node[anchor=east, font=\footnotesize\bfseries] at (-0.3, 3.0) {Phase};
-  \foreach \lbl/\x in {Oct/0.6, Nov/2.0, Dec/3.4, Jan/4.8, Feb/6.2, Mar/7.6, Apr/9.0} {
-    \node[color=muted] at (\x, 3.0) {\lbl};
-  }
-  \draw[linegray, line width=0.5pt] (-4.4, 2.7) -- (9.7, 2.7);
-  \draw[ink, dashed, line width=0.7pt] (2.5, 0.0) -- (2.5, 2.7);
-  \node[font=\scriptsize, color=muted] at (2.5, -0.3) {Mid Defense (Late Nov)};
-
-  \node[anchor=east] at (-0.3, 2.25) {P1: Proposal \& 3D diagram};
-  \draw[done] (0.0, 2.08) rectangle (1.4, 2.42);
-
-  \node[anchor=east] at (-0.3, 1.65) {P2: Curation \& classical baselines};
-  \draw[done] (0.8, 1.48) rectangle (2.6, 1.82);
-  \draw[todo] (2.7, 1.48) rectangle (4.6, 1.82);
-
-  \node[anchor=east] at (-0.3, 1.05) {P3: 5-map VQC, QSVC \& ablations};
-  \draw[done] (1.4, 0.88) rectangle (2.6, 1.22);
-  \draw[todo] (2.7, 0.88) rectangle (6.6, 1.22);
-
-  \node[anchor=east] at (-0.3, 0.45) {P4--P6: Live QPU, $\text{M}^{\text{pro}}$ \& thesis};
-  \draw[done] (1.8, 0.28) rectangle (2.6, 0.62);
-  \draw[todo] (6.2, 0.28) rectangle (9.5, 0.62);
-\end{tikzpicture}
-\vspace{2pt}
-\caption{Project timeline showing completed FYDP-I work (solid) and remaining FYDP-II sweeps and live hardware runs (dashed).}
+\includegraphics[width=\textwidth]{figures/fig_timeline.png}
+\caption{Project timeline showing completed FYDP-I work (dark bars) and remaining FYDP-II sweeps and live hardware runs (light bars).}
 \label{fig:timeline}
 \end{figure}
 

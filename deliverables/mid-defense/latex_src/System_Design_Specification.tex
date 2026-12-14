@@ -30,44 +30,7 @@ Figure~\ref{fig:pipeline} shows the end-to-end architecture. After Stages 1 to 3
 
 \begin{figure}[H]
 \centering
-\vspace{6pt}
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    font=\small,
-    stage/.style={draw=ink, fill=diagramfill, rounded corners=2pt, minimum width=3.6cm, minimum height=1.15cm, align=center, line width=0.55pt},
-    track/.style={draw=ink, fill=white, rounded corners=2pt, minimum width=4.1cm, minimum height=1.2cm, align=center, line width=0.6pt},
-    eval/.style={draw=ink, fill=diagramfill, rounded corners=2pt, minimum width=13.7cm, minimum height=1.05cm, align=center, line width=0.65pt},
-    arr/.style={-Stealth, line width=0.6pt, color=ink}
-]
-  % Top pipeline row
-  \node[stage] (s1) at (-4.8, 2.85) {\textbf{Stage 1: Ingestion}\\Curate \& group split};
-  \node[stage] (s2) at (0.0, 2.85) {\textbf{Stage 2: Featurize}\\ECFP4 + 10 descriptors};
-  \node[stage] (s3) at (4.8, 2.85) {\textbf{Stage 3: Selection}\\Train-only PCA / rank};
-
-  \draw[arr] (s1) -- (s2);
-  \draw[arr] (s2) -- (s3);
-
-  % Parallel evaluation tracks with clear 0.7cm horizontal separation
-  \node[track] (cfull) at (-4.8, 0.7) {\textbf{Stage 5a: Full Classical}\\LR, RF, XGBoost (2058-D)};
-  \node[track] (cmatch) at (0.0, 0.7) {\textbf{Stage 5b: Matched Classical}\\LR, RF, XGBoost ($d$-D)};
-  \node[track] (qml) at (4.8, 0.7) {\textbf{Stage 4: Quantum}\\5-map VQC, QSVC \& ablations};
-
-  \node[track, minimum width=4.4cm] (hw) at (4.8, -1.05) {\textbf{Stage 6: Hardware \& ZNE}\\$10^{-6}$ parity $\to$ Heron noise / QPU};
-
-  \draw[arr] (s2.south) -- ++(0,-0.38) -| (cfull.north);
-  \draw[arr] (s3.south) -- ++(0,-0.38) -| (cmatch.north);
-  \draw[arr] (s3.south) -- ++(0,-0.38) -| (qml.north);
-  \draw[arr] (qml.south) -- (hw.north);
-
-  % Bottom evaluation
-  \node[eval] (ev) at (0.0, -2.65) {\textbf{Evaluation \& Provenance (\texttt{evaluation/}, \texttt{reproducibility/})}\\{\footnotesize AUROC, F1, MCC $\cdot$ 95\% bootstrap CIs $\cdot$ Compression drop $\Delta_{\text{comp}}$ vs.\ quantum delta $\Delta_{\text{quant}}$}};
-
-  \draw[arr] (cfull.south) -- (cfull.south |- ev.north);
-  \draw[arr] (cmatch.south) -- (cmatch.south |- ev.north);
-  \draw[arr] (hw.south) -- (hw.south |- ev.north);
-\end{tikzpicture}%
-}
-\vspace{2pt}
+\includegraphics[width=0.95\textwidth]{figures/fig_pipeline.png}
 \caption{Six-stage hybrid pipeline with dual-view classical controls.}
 \label{fig:pipeline}
 \end{figure}
@@ -116,48 +79,7 @@ Figure~\ref{fig:classes} shows the four main classes in the quantum and hardware
 
 \begin{figure}[H]
 \centering
-\vspace{4pt}
-\resizebox{0.96\textwidth}{!}{%
-\begin{tikzpicture}[
-    font=\footnotesize,
-    cls/.style={draw=ink, fill=white, rounded corners=1.5pt, text width=5.35cm, inner sep=6pt, align=left, line width=0.55pt},
-    arr/.style={-Stealth, line width=0.55pt, color=ink}
-]
-  \node[cls] (gate) at (-3.8, 2.35) {
-    \textbf{\texttt{GateOp} (frozen dataclass)}\\[3pt]
-    \texttt{name: str}\\
-    \texttt{wires: tuple[int, ...]}\\
-    \texttt{param: float | tuple | None}
-  };
-
-  \node[cls] (vqc) at (3.8, 2.35) {
-    \textbf{\texttt{VariationalQuantumClassifier}}\\[3pt]
-    \texttt{encoding, n\_layers, entanglement}\\
-    \texttt{weights\_, scale\_, bias\_}\\[2pt]
-    \texttt{fit(X, y) / predict\_proba(X)}\\
-    \texttt{save\_frozen\_checkpoint(path)}
-  };
-
-  \node[cls] (qsvc) at (-3.8, -1.65) {
-    \textbf{\texttt{QuantumKernelClassifier}}\\[3pt]
-    \texttt{encoding, c\_grid, svc\_}\\[2pt]
-    \texttt{fit(X\_tr, y\_tr, X\_val, y\_val)}\\
-    \texttt{predict\_proba(X)}
-  };
-
-  \node[cls] (prof) at (3.8, -1.65) {
-    \textbf{\texttt{NoiseCalibrationProfile}}\\[3pt]
-    \texttt{t1\_us, t2\_us, gate\_time\_1q/2q}\\
-    \texttt{error\_1q, error\_2q, readout\_error}\\[2pt]
-    {\color{muted}Used by Kraus noise \& ZNE rehearsal}
-  };
-
-  \draw[arr] (vqc.west) -- node[above, font=\scriptsize]{builds tape} (gate.east);
-  \draw[arr] (qsvc.north) -- node[left, font=\scriptsize]{encodes states} (gate.south);
-  \draw[arr] (prof.north) -- node[right, font=\scriptsize]{evaluates} (vqc.south);
-\end{tikzpicture}%
-}
-\vspace{2pt}
+\includegraphics[width=0.58\textwidth]{figures/fig_classes.png}
 \caption{Core classes in the \texttt{quantum} and \texttt{hardware} modules.}
 \label{fig:classes}
 \end{figure}
@@ -185,35 +107,69 @@ Each variational layer applies trainable $R_Y(\theta_{\ell,j,0})$ and $R_Z(\thet
 \begin{figure}[H]
 \centering
 \vspace{6pt}
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
     font=\footnotesize,
-    gate/.style={draw=ink, fill=white, minimum width=0.72cm, minimum height=0.46cm, inner sep=1.5pt, align=center, line width=0.55pt},
-    vgate/.style={draw=ink, fill=diagramfill, minimum width=1.0cm, minimum height=0.46cm, inner sep=1.5pt, align=center, line width=0.55pt},
-    wire/.style={line width=0.55pt, color=ink},
-    ctrl/.style={circle, fill=ink, inner sep=1.5pt},
-    targ/.style={circle, draw=ink, inner sep=2.5pt, line width=0.55pt}
+    wire/.style={line width=0.7pt, color=ink},
+    egate/.style={draw=nusttitle, fill=white, rounded corners=1.5pt,
+                  minimum width=0.95cm, minimum height=0.62cm, inner sep=2pt,
+                  align=center, line width=0.8pt},
+    vgate/.style={draw=nusttitle, fill=nusttitle!8, rounded corners=1.5pt,
+                  minimum width=1.6cm, minimum height=0.62cm, inner sep=2pt,
+                  align=center, line width=0.8pt},
+    mgate/.style={draw=nusttitle, fill=nusttitle!15, rounded corners=1.5pt,
+                  minimum width=1.1cm, minimum height=0.62cm, inner sep=2pt,
+                  align=center, line width=0.9pt},
+    band/.style={draw=linegray, fill=diagramfill, rounded corners=3pt, line width=0.5pt},
+    bandlbl/.style={font=\scriptsize\bfseries, color=nusttitle},
+    ctrl/.style={circle, fill=nusttitle, inner sep=2pt},
+    targ/.style={circle, draw=nusttitle, fill=white, inner sep=3pt, line width=0.8pt}
 ]
-  \foreach \i/\y in {0/1.5, 1/0.7, 2/-0.1, 3/-0.9} {
-    \node[anchor=east] at (-0.2, \y) {$|0\rangle_{q_\i}$};
-    \draw[wire] (0, \y) -- (9.6, \y);
-    \node[gate] at (0.6, \y) {$H$};
-    \node[gate, minimum width=1.0cm] at (1.65, \y) {$R_Y(x_\i)$};
-    \node[vgate] at (3.1, \y) {$R_Y, R_Z$};
-    \node[vgate] at (6.1, \y) {$R_Y, R_Z$};
+  % ---- stage bands (drawn first so they sit behind the wires) ----
+  \fill[band] (0.40, -0.55) rectangle (3.90, 2.95);
+  \fill[band] (4.20, -0.55) rectangle (9.00, 2.95);
+  \fill[band] (9.30, -0.55) rectangle (14.10, 2.95);
+  \fill[band] (14.40, -0.55) rectangle (15.75, 2.95);
+
+  \node[bandlbl] at (2.15, 3.22) {Encoding $U_{\mathrm{enc}}(\mathbf{x})$};
+  \node[bandlbl] at (6.60, 3.22) {Variational layer $\ell = 1$};
+  \node[bandlbl] at (11.70, 3.22) {Variational layer $\ell = 2$};
+  \node[bandlbl, align=center] at (15.08, 3.22) {Readout};
+
+  % ---- qubit wires and per-wire gates ----
+  \foreach \i/\y in {0/2.4, 1/1.6, 2/0.8, 3/0.0} {
+    \node[anchor=east, font=\footnotesize] at (0.28, \y) {$|0\rangle_{q_\i}$};
+    \draw[wire] (0.40, \y) -- (15.75, \y);
+    \node[egate] at (1.10, \y) {$H$};
+    \node[egate, minimum width=1.6cm] at (2.90, \y) {$R_Y(\tilde{x}_\i)$};
+    \node[vgate] at (5.20, \y) {$R_Y,\, R_Z$};
+    \node[vgate] at (10.30, \y) {$R_Y,\, R_Z$};
   }
 
-  % Layer 1 CNOTs
-  \node[ctrl] (c0) at (4.1, 1.5) {}; \node[targ] (t0) at (4.1, 0.7) {}; \draw[wire] (c0) -- (t0.south); \draw[wire] (t0.west) -- (t0.east);
-  \node[ctrl] (c1) at (4.55, 0.7) {}; \node[targ] (t1) at (4.55, -0.1) {}; \draw[wire] (c1) -- (t1.south); \draw[wire] (t1.west) -- (t1.east);
-  \node[ctrl] (c2) at (5.0, -0.1) {}; \node[targ] (t2) at (5.0, -0.9) {}; \draw[wire] (c2) -- (t2.south); \draw[wire] (t2.west) -- (t2.east);
+  % ---- CNOT ladder, layer 1 ----
+  \foreach \x/\ya/\yb in {6.70/2.4/1.6, 7.40/1.6/0.8, 8.10/0.8/0.0} {
+    \draw[wire, color=nusttitle] (\x, \ya) -- (\x, \yb);
+    \node[ctrl] at (\x, \ya) {};
+    \node[targ] (tg) at (\x, \yb) {};
+    \draw[wire, color=nusttitle] (\x-0.13, \yb) -- (\x+0.13, \yb);
+    \draw[wire, color=nusttitle] (\x, \yb-0.13) -- (\x, \yb+0.13);
+  }
 
-  % Layer 2 CNOTs
-  \node[ctrl] (d0) at (7.1, 1.5) {}; \node[targ] (u0) at (7.1, 0.7) {}; \draw[wire] (d0) -- (u0.south); \draw[wire] (u0.west) -- (u0.east);
-  \node[ctrl] (d1) at (7.55, 0.7) {}; \node[targ] (u1) at (7.55, -0.1) {}; \draw[wire] (d1) -- (u1.south); \draw[wire] (u1.west) -- (u1.east);
-  \node[ctrl] (d2) at (8.0, -0.1) {}; \node[targ] (u2) at (8.0, -0.9) {}; \draw[wire] (d2) -- (u2.south); \draw[wire] (u2.west) -- (u2.east);
+  % ---- CNOT ladder, layer 2 ----
+  \foreach \x/\ya/\yb in {11.80/2.4/1.6, 12.50/1.6/0.8, 13.20/0.8/0.0} {
+    \draw[wire, color=nusttitle] (\x, \ya) -- (\x, \yb);
+    \node[ctrl] at (\x, \ya) {};
+    \node[targ] at (\x, \yb) {};
+    \draw[wire, color=nusttitle] (\x-0.13, \yb) -- (\x+0.13, \yb);
+    \draw[wire, color=nusttitle] (\x, \yb-0.13) -- (\x, \yb+0.13);
+  }
 
-  \node[gate, fill=diagramfill, minimum width=0.85cm] at (8.95, 1.5) {$\langle Z_0 \rangle$};
-\end{tikzpicture}
+  % ---- local readout on q0 only ----
+  \node[mgate] at (15.08, 2.4) {$\langle Z_0 \rangle$};
+  \node[font=\scriptsize, color=muted, anchor=east, align=right]
+    at (15.75, -1.05) {Removing the CNOTs (\texttt{entanglement="none"}) places $q_1 \ldots q_3$ outside the causal light-cone of $\langle Z_0 \rangle$.};
+\end{tikzpicture}%
+}
 \vspace{2pt}
 \caption{Four-qubit slice of the $L=2$ Angle-encoded VQC with linear CNOT entanglement and local $\langle Z_0 \rangle$ readout.}
 \label{fig:circuit}
@@ -251,31 +207,7 @@ Figure~\ref{fig:seq} shows the safety checks executed whenever a frozen VQC chec
 
 \begin{figure}[H]
 \centering
-\vspace{6pt}
-\begin{tikzpicture}[
-    font=\footnotesize,
-    head/.style={draw=ink, fill=diagramfill, rounded corners=1.5pt, minimum width=2.5cm, minimum height=0.75cm, align=center, line width=0.55pt},
-    life/.style={dashed, color=muted, line width=0.5pt},
-    msg/.style={-Stealth, line width=0.55pt, color=ink},
-    ret/.style={-Stealth, densely dashed, line width=0.5pt, color=muted}
-]
-  \node[head] (r) at (0, 0) {Runner};
-  \node[head] (p) at (3.6, 0) {Parity Check};
-  \node[head] (k) at (7.2, 0) {Kraus / ZNE};
-  \node[head] (q) at (10.8, 0) {Qiskit Runtime};
-
-  \foreach \n in {r, p, k, q} { \draw[life] (\n.south) -- ++(0, -4.1); }
-
-  \draw[msg] (0, -0.8) -- node[above, font=\scriptsize]{1.\ Check $|\Delta\langle Z_0\rangle| \le 10^{-6}$} (3.6, -0.8);
-  \draw[ret] (3.6, -1.25) -- node[above, font=\scriptsize]{Pass ($2.78\times 10^{-16}$)} (0, -1.25);
-
-  \draw[msg] (0, -1.95) -- node[above, font=\scriptsize]{2.\ Fold $\lambda \in \{1,3,5\}$ + Heron noise} (7.2, -1.95);
-  \draw[ret] (7.2, -2.4) -- node[above, font=\scriptsize]{Mitigated probabilities \& fidelity gap} (0, -2.4);
-
-  \draw[msg] (0, -3.15) -- node[above, font=\scriptsize]{3.\ ISA transpile \& run ($\le 200$ mols, if live)} (10.8, -3.15);
-  \draw[ret] (10.8, -3.6) -- node[above, font=\scriptsize]{Hardware $\langle Z_0 \rangle$ \& \texttt{job\_id}} (0, -3.6);
-\end{tikzpicture}
-\vspace{2pt}
+\includegraphics[width=0.52\textwidth]{figures/fig_stage6_sequence.png}
 \caption{Execution flow for Stage 6 parity verification, noise rehearsal, and guarded QPU submission.}
 \label{fig:seq}
 \end{figure}
