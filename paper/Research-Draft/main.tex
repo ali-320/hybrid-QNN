@@ -1,0 +1,473 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do\_\do\.}
+
+\definecolor{navy}{HTML}{1F4E79}
+\definecolor{teal}{HTML}{1B7F79}
+\definecolor{amber}{HTML}{C87D0A}
+\definecolor{crimson}{HTML}{B83A3A}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{boxbg}{HTML}{F7F9FB}
+\definecolor{linegray}{HTML}{C9D1D9}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% IEEEtran prints its own run-in ``Abstract---'' heading; restyle it instead of
+% emitting a second manual heading (which duplicated the word).
+\makeatletter
+\renewcommand{\abstractname}{\normalfont\large\bfseries Abstract}
+\makeatother
+
+% IEEEtran's conference defaults set both section and subsection headings at
+% \normalsize, i.e. the same size as the body text.  Enlarge them one step
+% (\large = 12 pt against a 10 pt body) so the hierarchy is visible, while
+% keeping the class's light weight: centered small caps for Roman-numbered
+% sections and italics for lettered subsections (no bold).
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {1.5ex plus 1.5ex minus 0.5ex}{0.7ex plus 1ex minus 0ex}%
+  {\normalfont\large\centering\scshape}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
+  {1.5ex plus 1.5ex minus 0.5ex}{0.7ex plus .5ex minus 0ex}%
+  {\normalfont\large\itshape}}
+\makeatother
+
+\begin{document}
+
+\title{Deconvolving Feature Compression, Quantum Encodings, and Hardware Noise in Hybrid Quantum--Classical Virtual Screening}
+
+\author{
+\IEEEauthorblockN{Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad, Maajid Maqbool, and Hashir Moheed Kiani}
+\IEEEauthorblockA{\textit{School of Electrical Engineering and Computer Science (SEECS)} \\
+\textit{National University of Sciences \& Technology (NUST)}, Islamabad, Pakistan \\
+\{mhali.bese23seecs, fiqbal.bese23seecs, ajamil.bese23seecs\}@seecs.edu.pk \\
+\{maajid.maqbool, hashir.kiani\}@seecs.edu.pk}
+}
+
+\maketitle
+
+\begin{abstract}
+\noindent Molecular quantum machine learning (QML) is split between inflated simulator claims and coin-flip failures, because classical compression loss, baseline asymmetry, and hardware noise are rarely separated. We present \texttt{hybrid-QNN}, an open benchmark on \textbf{607} deduplicated ChEMBL inhibitors of the Epidermal Growth Factor Receptor (EGFR, \texttt{CHEMBL203}) under zero-overlap publication splits. Tuned classical models scored on both the full \textbf{2058}-D RDKit view and a matched $d=8$ train-only reduction isolate a compression cost of only $\Delta_{\mathrm{comp}} = +0.058$ AUROC ($0.961 \rightarrow 0.903$). On identical $d=8$ inputs, an exact IQP fidelity kernel (\texttt{QSVC-IQP}) reaches \textbf{0.892} and a 3-qubit amplitude classifier (\texttt{VQC-Amplitude}) reaches \textbf{0.857} with \textbf{14} parameters, whereas 8-qubit rotation VQCs ($0.658$--$0.668$) and basis encoding ($0.300$) collapse; entanglement-off ablations show ansatz CNOTs matter only after product-state encoding. No quantum model exceeds the matched classical ceiling, and because the shared $d=8$ view comes from an \emph{unsupervised} reducer rather than chemistry-aware feature selection, the quantum arm may be handicapped by representation rather than by paradigm.
+\end{abstract}
+
+\begin{IEEEkeywords}
+quantum machine learning, virtual screening, variational quantum classifier, quantum kernel methods, molecular bioactivity, ChEMBL, error mitigation, zero-noise extrapolation
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+
+Bringing a small molecule from target identification to approval takes 10--15 years, exceeds US\$2 billion in capitalized R\&D, and loses over 90\% of candidates to clinical attrition. Because drug-like chemical space spans an estimated $10^{60}$ synthesizable compounds, \textbf{computational virtual screening} is the primary early-funnel filter, reducing libraries to binary advance-or-discard decisions before assay validation. Classical quantitative structure--activity relationship (QSAR) pipelines encode molecules as \textbf{2048-bit Extended-Connectivity Fingerprints (ECFP4)} plus physicochemical descriptors, paired with regularized linear models, gradient-boosted trees (XGBoost) \cite{chen2016xgboost}, or message-passing graph networks (ChemProp) \cite{heid2024chemprop}.
+
+Gate-based quantum machine learning (QML) has been proposed as an alternative, on the hypothesis that unitary feature maps embed low-dimensional descriptors into exponentially large Hilbert spaces where non-linear structure--activity boundaries become linearly separable. The evidence is contradictory. \textbf{Simulator-only studies} report near-perfect accuracy—QKDTI reaches $99.99\%$ on public kinase benchmarks \cite{pallavi2025qkdti}—whereas \textbf{controlled medicinal-chemistry evaluations} report coin-flip VQC accuracy after compressing 1024-bit fingerprints into 28 qubits \cite{dorsey2024antimalarial} and a mean VQC AUROC of \textbf{0.520} across ten scaffold-split ChEMBL targets \cite{garg2026potency}. Outside chemistry, benchmarks over 160 tasks show tuned classical models routinely outperforming twelve popular QML architectures, and removing entangling gates often leaving accuracy unchanged \cite{bowles2024better,sheoran2025robust}.
+
+Auditing these studies isolates four confounders that obscure when near-term quantum layers help or fail in virtual screening:
+\begin{enumerate}
+  \item \textbf{Unseparated classical compression loss:} mapping $10^3$-dimensional fingerprints onto $d \in [6, 28]$ noisy intermediate-scale quantum (NISQ) qubits forces aggressive reduction, so a $d$-feature quantum circuit scored against a full-feature classical baseline confounds classical information loss ($\Delta_{\mathrm{comp}}$) with intrinsic quantum capability ($\Delta_{\mathrm{quant}}$) \cite{dorsey2024antimalarial,garg2026potency}.
+  \item \textbf{Congeneric series and preprocessing leakage:} congeneric analog sets share Bemis--Murcko scaffolds, so random splits, or fitting standardization and Principal Component Analysis (PCA) before splitting, leak scaffold identity and test-set variance into training \cite{pallavi2025qkdti}.
+  \item \textbf{Missing paradigm, encoding, and entanglement controls:} most studies evaluate one feature map within one paradigm, without a head-to-head kernel-versus-VQC comparison across the five canonical encodings (\emph{Basis, Angle, Amplitude, IQP, Data Re-uploading}) or an entanglement ablation at fixed parameter budget \cite{bowles2024better,giraldo2026dyrk1a}.
+  \item \textbf{Unverified framework translation and unmitigated noise:} circuits trained in big-endian software (PennyLane) and run on little-endian hardware stacks (Qiskit Runtime) risk silent wire-ordering errors, while hardware QSAR studies publish unmitigated simulator-to-QPU drops ($-0.064$ AUROC on \texttt{ibm\_boston} \cite{giraldo2026dyrk1a}) without error-mitigation ablations.
+\end{enumerate}
+
+\subsection{Contributions}
+This paper does not claim quantum advantage. It introduces \texttt{hybrid-QNN}, an open, pre-registered deconvolution framework that isolates each factor governing hybrid virtual screening performance, from ideal statevector simulation to superconducting noise mitigation. Our contributions are:
+\begin{itemize}
+  \item \textbf{Leakage-proof curation and split protocol:} a deterministic ChEMBL pipeline with nanomolar standardization, two-stage median $\mathrm{pIC}_{50}$ deduplication, zero-overlap publication (\texttt{doc\_id}) and Bemis--Murcko partitioning, and perturbation-verified train-only feature reduction ($10^{-12}$ invariance), applied here to 607 curated EGFR (\texttt{CHEMBL203}) compounds with native RDKit featurization.
+  \item \textbf{Orthogonal deconvolution:} tuned Logistic Regression, Random Forest, and XGBoost are scored on \emph{both} the full 2058-D representation and the identical $d=8$ quantum input, separating classical compression loss ($\Delta_{\mathrm{comp}} = +0.058$ AUROC) from matched-dimension quantum effects ($\Delta_{\mathrm{quant}}$) and thereby resolving the dimensionality asymmetry flagged by Dorsey et al.\ \cite{dorsey2024antimalarial} and Garg and Garg \cite{garg2026potency}.
+  \item \textbf{Unified five-encoding comparison:} exact positive-semidefinite fidelity-kernel SVMs (\texttt{QSVC}) and variational classifiers (\texttt{VQC}) are compared across Basis, Angle, Amplitude, IQP, and re-uploading maps at one fixed training budget, where the convex kernel (\texttt{QSVC-IQP}: $0.892$ AUROC) and a 3-qubit amplitude circuit ($0.857$ with 14 parameters) lead while Basis collapses to $0.300$ (Section~\ref{sec:results}).
+  \item \textbf{Entanglement ablation at fixed parameter budget:} removing ansatz CNOTs costs \texttt{VQC-Angle} $-0.084$ AUROC but leaves \texttt{VQC-IQP} essentially unchanged ($-0.005$), resolving the discrepancy among prior entanglement results \cite{bowles2024better}; Section~\ref{sec:entanglement} traces the difference to the observable's causal light-cone.
+  \item \textbf{Parity gate and three-tier Heron ZNE ladder:} an automated PennyLane-to-Qiskit bridge verified to $\max |\Delta\langle Z_0\rangle| = 8.88 \times 10^{-16} \le 10^{-6}$, followed by calibrated IBM Heron (\texttt{ibm\_kingston}) Kraus simulation in which unitary-folding ZNE ($\lambda \in \{1, 3, 5\}$) plus readout inversion cuts observable error $\mathrm{MAE}(\langle Z_0\rangle)$ by $60.9\%$ ($0.0346 \rightarrow 0.0135$).
+\end{itemize}
+
+% ============================================================================
+\section{Literature Study and Positioning}
+
+\begin{table*}[t]
+\centering
+\caption{Methodological Positioning of \texttt{hybrid-QNN} Against Prior Molecular QML and Benchmarking Studies (2023--2026)}
+\label{tab:literature}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\textwidth}{L{2.40cm} L{2.10cm} L{1.60cm} C{1.20cm} L{1.85cm} L{1.80cm} C{1.30cm} C{1.15cm} Y}
+\toprule
+\textbf{Study} & \textbf{Domain \& Target} & \textbf{Quantum Paradigm} & \textbf{Encodings Studied} & \textbf{Split \& Leakage Hygiene} & \textbf{Classical Sanity Controls} & \textbf{Comp.\ Isolated ($\Delta_{\mathrm{comp}}$)} & \textbf{Ent.-Off Ablation} & \textbf{Hardware \& Error Mitigation} \\
+\midrule
+Bhatia et al.\ (2023) & Generic ADME-Tox endpoints & QSVC only & 1 ($ZZ$ map) & Random split & Classical SVC & No & No & IBM Guadalupe (no ZNE ladder) \\
+Dorsey et al.\ (2024) \cite{dorsey2024antimalarial} & ChEMBL antimalarial hits & VQC ($0.50$ acc.) & 1 (Angle on AE) & Random split & SVM only & Drop noted, unseparated & No & Noiseless simulator only \\
+Bowles et al.\ (2024) \cite{bowles2024better} & 160 synthetic \& downscaled MNIST & 12 models (VQC, QSVC, QCNN) & Multiple & Random 80/20 & MLP, RBF-SVC, CNN (no LR/XGB) & No & \textbf{Yes} (Separable) & Noiseless simulator only \\
+Pallavi et al.\ / QKDTI (2025) \cite{pallavi2025qkdti} & Kinase DTI (DAVIS, KIBA) & Nystr\"om QSVR ($m=50$) & 1 ($H, R_Y,$ $R_Z, CZ$) & Pre-split PCA + random 80/20 & Untuned tabular regressors & No & No & Noiseless simulator only \\
+Sheoran et al.\ (2025) \cite{sheoran2025robust} & Generic tabular datasets & QSVM, QkNN, VQC & 2 & Stratified CV & \textbf{Yes} (incl.\ tuned LR) & Partial & No & Simulated noise channels \\
+Garg \& Garg (Jul.\ 2026) \cite{garg2026potency} & 10 ChEMBL sets (excl.\ EGFR/$\mathrm{M}^{\mathrm{pro}}$) & QSVM + VQC (mean $0.520$) & 1--2 (no Amplitude) & \textbf{Scaffold CV} & RF, GBC, MLP (no LR) & Asymmetric (40--75 vs.\ 6--10D) & No & Noiseless Aer simulator only \\
+Giraldo et al.\ (Nov.\ 2026) \cite{giraldo2026dyrk1a} & DYRK1A kinase (\texttt{CHEMBL2292}) & QMKL / 71q QPU $\rightarrow$ RBF-SVM & 1 (EME / PQK) & Stratified random (Nov.\ 2026) & \textbf{Yes} (LR, SVM, RF, GBDT, kNN) & Asymmetric (1080 vs.\ 213D) & No (fixed $D=4$) & \texttt{ibm\_boston} ($-0.064$ AUC, no ZNE) \\
+\midrule
+\textbf{This Work (\texttt{hybrid-QNN})} & \textbf{ChEMBL EGFR (\texttt{CHEMBL203})} & \textbf{Both VQC \& Exact QSVC} & \textbf{5 Families} (incl.\ Amp, Re-upload) & \textbf{Zero-Overlap \texttt{doc\_id} (Train-Only PCA)} & \textbf{LR, RF, XGBoost (Dual-View)} & \textbf{Yes ($\Delta_{\mathrm{comp}}$ vs.\ $\Delta_{\mathrm{quant}}$)} & \textbf{Yes} (Light-cone proof) & \textbf{$10^{-16}$ Parity + Heron Noise + ZNE} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Classical Virtual Screening and Dataset Hygiene}
+\textbf{Ligand-based screening} converts canonical SMILES into high-dimensional bit vectors—most prominently \textbf{2048-bit Morgan/ECFP4 circular fingerprints} ($r=2$)—augmented with continuous Lipinski and drug-likeness descriptors such as molecular weight (MW), Wildman--Crippen $\mathrm{LogP}$, topological polar surface area (TPSA), hydrogen-bond donors/acceptors, and Quantitative Estimate of Drug-likeness (QED). Co-folding models such as AlphaFold~3 supply structural poses at high compute cost, but regularized Logistic Regression, Random Forests, XGBoost \cite{chen2016xgboost}, and message-passing GNNs (ChemProp) \cite{heid2024chemprop} remain the operational workhorses for library triage.
+
+\textbf{Repository hygiene} is critical because ChEMBL \cite{zdrazil2024chembl} aggregates heterogeneous assays: a single publication routinely reports 10--50 close analogs around one core scaffold, alongside censored qualifiers (\texttt{>10000 nM}) and replicate measurements. Unless records are \textbf{deduplicated on logarithmic potency ($\mathrm{pIC}_{50}$)} and \textbf{partitioned by publication (\texttt{doc\_id}) or Bemis--Murcko scaffold group}, random splits permit analog memorization and overestimate generalization.
+
+\subsection{Quantum Machine Learning in Drug Discovery (2023--2026)}
+Gate-based QML studies in computational chemistry over this period fall into \textbf{two architectural families}: quantum kernel methods and parameterized variational circuits. Bhatia, Saggi, and Kais evaluated quantum support vector classifiers with a $ZZ$ feature map on PCA-reduced descriptors for ADME-Tox endpoints, including small runs on an IBM Guadalupe device, but relied on random splits without multi-encoding comparison or error-mitigation ladders. Hybrid workflows have also been demonstrated for quantum-chemical barrier estimation \cite{li2024hybrid} and generative priors in KRAS inhibitor design, indicating that NISQ circuits are viable only downstream of classical pre-filtering. When applied directly to ChEMBL bioactivity classification, three recent studies expose acute methodological pitfalls:
+\begin{itemize}
+  \item \textbf{Compression collapse (Dorsey et al., 2024):} 1024-bit fingerprints were compressed into 28 binary latent variables for a 28-qubit VQC on antimalarial compounds, yielding $0.50$ test accuracy (chance), while a classical SVM fell from $0.84$ to $0.63$ AUROC on the same compressed input—lossy reduction erases pharmacophoric signal before quantum processing begins \cite{dorsey2024antimalarial}.
+  \item \textbf{Preprocessing leakage and metric inflation (QKDTI, 2025):} Pallavi, Altalbe, and Kumar \cite{pallavi2025qkdti} mapped 8 PCA-reduced drug--target features onto an 8-qubit $H + R_Y + R_Z + CZ$ circuit for DAVIS/KIBA affinity, reporting $99.99\%$ KIBA accuracy in noiseless simulation. Three artifacts compound the result: global standardization and PCA were fit on the entire dataset \emph{before} an 80/20 random split; the $94{,}603 \times 94{,}603$ kernel was approximated with $m=50$ Nystr\"om landmarks (rank $\le 50$); and a bespoke percentage ``accuracy'' was computed from relative $L_1$ error on a tightly clustered target ($\mu = 7.93$, $\sigma = 0.031$) whose actual AUROC was $0.8125$.
+  \item \textbf{Asymmetric baselines and hardware drift (2026):} Garg and Garg \cite{garg2026potency} applied Bemis--Murcko scaffold splits across ten ChEMBL/BindingDB targets and found no universal advantage ($p = 0.189$, mean VQC AUROC $0.520$), but their classical baselines received 40--75 features against only 6--10 for quantum models, an asymmetry they flag as confounded while calling for matched feature views, amplitude encoding, and realistic noise. Giraldo et al.\ \cite{giraldo2026dyrk1a} instead measured 213 single-qubit Pauli expectations on the 71-qubit \texttt{ibm\_boston} for 354 DYRK1A inhibitors and fed them to an RBF-SVM, losing $-0.064$ AUC relative to noiseless simulation ($0.8895 \rightarrow 0.8255$) without error mitigation, train-only scaffold splitting, or entanglement ablation.
+\end{itemize}
+
+\subsection{Benchmarking Rigor, Trainability, and Error Mitigation}
+Methodological critiques in core QML supply the tools to resolve these chemistry-specific gaps. Surveying 55 QML preprints, Bowles, Ahmed, and Schuld \cite{bowles2024better} showed that testing multiple ans\"atze against untuned baselines induces severe \textbf{\emph{positivity bias}}, and established non-invasive entanglement removal (\emph{separable product circuits}) as a mandatory diagnostic of whether quantum correlations drive accuracy. Sheoran et al.\ \cite{sheoran2025robust} reinforced that tuned Logistic Regression frequently matches complex quantum classifiers under feature reduction and class imbalance.
+
+From an optimization standpoint, deep randomly initialized ans\"atze and wide quantum kernels suffer \textbf{barren plateaus} and exponential concentration whose variance decays exponentially with qubit count \cite{thanasilp2024exponential}; NISQ-tractable designs therefore use shallow depth, near-identity initialization, local Pauli observables, and embeddings whose Fourier spectrum scales predictably with encoding structure, such as Instantaneous Quantum Polynomial (IQP) maps or interleaved data re-uploading. Decoherence and gate errors are mitigated without qubit overhead by digital Zero-Noise Extrapolation (ZNE), which amplifies noise at odd scale factors via unitary gate folding $G \mapsto G(G^\dagger G)^k$ and extrapolates expectations to the zero-noise limit. Table~\ref{tab:literature} positions \texttt{hybrid-QNN} against these efforts.
+
+% ============================================================================
+\section{Methodology and Pre-Registered Protocol}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\scriptsize\sffamily,
+    stagebox/.style={draw=navy!80, fill=boxbg, rounded corners=2.5pt, line width=0.65pt, align=center, minimum height=1.25cm},
+    trackcls/.style={draw=navy, fill=navy!8, rounded corners=2.5pt, line width=0.65pt, align=center, minimum height=0.82cm, minimum width=4.65cm},
+    trackq/.style={draw=teal!90!black, fill=teal!8, rounded corners=2.5pt, line width=0.7pt, align=center, minimum height=1.08cm, minimum width=4.65cm},
+    hwbox/.style={draw=crimson!85!black, fill=crimson!6, rounded corners=2.5pt, line width=0.65pt, align=center, minimum height=1.25cm},
+    arr/.style={-{Stealth[length=4.2pt,width=3.4pt]}, line width=0.65pt, color=ink}
+]
+  % Stage 1
+  \node[stagebox, minimum width=2.65cm] (s1) at (0, 0) {
+    \textbf{Stage 1: Curation \& Splits}\\
+    ChEMBL \texttt{CHEMBL203} ($N{=}607$)\\
+    Median $\mathrm{pIC}_{50} \ge 6.0$ ($1\ \mu\mathrm{M}$)\\
+    Disjoint \texttt{doc\_id} / Scaffold Split
+  };
+
+  % Stage 2
+  \node[stagebox, minimum width=2.75cm, right=0.38cm of s1] (s2) {
+    \textbf{Stage 2: RDKit Features}\\
+    2048-bit Morgan ECFP4 ($r{=}2$)\\
+    + 10 Physicochemical Descriptors\\
+    Lipinski RO5 Audit ($91.1\%$ pass)
+  };
+
+  % Stage 3
+  \node[stagebox, minimum width=2.75cm, right=0.38cm of s2] (s3) {
+    \textbf{Stage 3: Train-Only Reducer}\\
+    Fit strictly on \texttt{train} ($N{=}428$)\\
+    \texttt{descriptors\_plus\_pca} ($d{=}8$)\\
+    Angle $[0,\pi]^d$ \& Safe Unit-$L_2$
+  };
+
+  % Three Parallel Tracks (Stages 4, 4a, 4b, 5)
+  \node[trackcls, right=0.52cm of s3, yshift=1.05cm] (t1) {
+    \textbf{Track A — Full Classical Ceiling (2058-D)}\\
+    Tuned Logistic Regression, Random Forest, XGBoost
+  };
+
+  \node[trackcls, right=0.52cm of s3, yshift=0.05cm] (t2) {
+    \textbf{Track B — Matched Classical Controls ($d{=}8$)}\\
+    LR, RF, XGBoost $\implies$ Isolates $\Delta_{\mathrm{comp}} = \mathrm{AUC}_{2058} - \mathrm{AUC}_{d}$
+  };
+
+  \node[trackq, right=0.52cm of s3, yshift=-1.08cm] (t3) {
+    \textbf{Track C — Quantum Matrix ($d{=}8$, Stages 4/4a/4b)}\\
+    Exact Fidelity \texttt{QSVC} (Angle, IQP) + 5-Map \texttt{VQC}\\
+    (Basis, Angle, Amp, IQP, Re-upload) $\times$ Entanglement ON/OFF
+  };
+
+  % Stage 6
+  \node[hwbox, minimum width=3.05cm, right=0.45cm of t2, yshift=-0.15cm] (s6) {
+    \textbf{Stage 6: Parity \& Heron ZNE}\\
+    PennyLane$\leftrightarrow$Qiskit $\le 10^{-6}$ Gate\\
+    ($\max|\Delta\langle Z_0\rangle| = 8.88{\times}10^{-16}$)\\
+    IBM Heron Kraus Noise + ZNE\\
+    Bootstrap 95\% CI \& SHA-256 Manifest
+  };
+
+  % Arrows
+  \draw[arr] (s1.east) -- (s2.west);
+  \draw[arr] (s2.east) -- (s3.west);
+  \draw[arr] (s2.north) |- ([yshift=0.18cm]t1.west) -- (t1.west);
+  \draw[arr] (s3.east) -- ([xshift=0.22cm]s3.east) |- (t2.west);
+  \draw[arr] (s3.east) -- ([xshift=0.22cm]s3.east) |- (t3.west);
+  \draw[arr] (t1.east) -| ([xshift=-0.20cm]s6.west) |- ([yshift=0.35cm]s6.west);
+  \draw[arr] (t2.east) -- ([yshift=0.20cm]s6.west);
+  \draw[arr] (t3.east) -| ([xshift=-0.20cm]s6.west) |- ([yshift=-0.35cm]s6.west);
+\end{tikzpicture}%
+}
+\caption{Architecture of the pre-registered six-stage \texttt{hybrid-QNN} virtual screening pipeline and three-track experimental control matrix. Split indices are locked in Stage~1 before any scaling or projection; Track~A and Track~B isolate classical dimensionality-compression loss ($\Delta_{\mathrm{comp}}$), while Track~B and Track~C isolate matched-dimension quantum effects ($\Delta_{\mathrm{quant}}$) prior to cross-framework $10^{-6}$ parity verification and superconducting ZNE rehearsal in Stage~6.}
+\label{fig:architecture}
+\end{figure*}
+
+All curation thresholds, split ratios, seeds, encoding definitions, and hardware parity tolerances are \textbf{locked before experimentation} in a machine-readable configuration (\texttt{configs/experiment\_default.toml}) enforced by 25 automated \texttt{pytest} invariants; Fig.~\ref{fig:architecture} depicts the resulting six-stage pipeline.
+
+\subsection{Target Curation and Zero-Overlap Group Partitioning}
+Raw nanomolar (\texttt{nM}) $\mathrm{IC}_{50}$ and $\mathrm{EC}_{50}$ records for human Epidermal Growth Factor Receptor (EGFR erbB1, \texttt{CHEMBL203}) are retrieved from ChEMBL \cite{zdrazil2024chembl}; records with non-canonicalizable SMILES, non-positive concentrations, or censored inequality relations (\texttt{>}, \texttt{<}, \texttt{\textasciitilde}) are discarded. Each measurement is mapped onto the logarithmic potency scale:
+\begin{equation}
+  \mathrm{pIC}_{50} = 9 - \log_{10}\!\left(\mathrm{IC}_{50}\ [\mathrm{nM}]\right), \quad y_i = \mathbb{I}\!\left[\mathrm{pIC}_{50,i}^{\mathrm{med}} \ge \tau\right],
+\end{equation}
+with the pre-registered medicinal-chemistry threshold $\tau = 6.0$ ($1\ \mu\mathrm{M}$). Replicate measurements are aggregated by \textbf{two-stage median deduplication}—first within each \texttt{(molecule\_chembl\_id, assay\_chembl\_id)} pair, then across assays per unique canonical molecule—so that high-variance outlier assays cannot distort class labels.
+
+To eliminate \textbf{congeneric analog leakage}, every curated molecule $i$ carries its source publication group $g_i = \text{\texttt{doc\_id}}_i$ and its canonical Bemis--Murcko ring scaffold. Molecules are assigned to $70\%/15\%/15\%$ train, validation, and test subsets by stratified group assignment such that the group sets $\mathcal{G}_s = \{g_i : i \in \mathcal{D}_s\}$ satisfy \textbf{strict pairwise disjointness}:
+\begin{equation}
+  \mathcal{G}_{\mathrm{train}} \cap \mathcal{G}_{\mathrm{val}} = \emptyset, \quad
+  \mathcal{G}_{\mathrm{train}} \cap \mathcal{G}_{\mathrm{test}} = \emptyset, \quad
+  \mathcal{G}_{\mathrm{val}} \cap \mathcal{G}_{\mathrm{test}} = \emptyset.
+\end{equation}
+Pre-registered imbalance policy strictly prohibits synthetic oversampling (e.g., SMOTE on binary fingerprints); class skew is handled exclusively by deterministic inverse-frequency class weights shared identically across classical and quantum learners.
+
+\subsection{Classical Featurization and Train-Only Reduction}
+Using \textbf{native C++ RDKit (\texttt{v2026.09.3})}, each sanitized molecule is mapped to a \textbf{2058-dimensional classical vector} $\mathbf{x}_{i,\mathrm{full}} = [\mathbf{f}_i \,\|\, \mathbf{d}_i] \in \mathbb{R}^{2058}$ concatenating a 2048-bit Morgan/ECFP4 fingerprint ($\mathbf{f}_i \in \{0,1\}^{2048}$, radius $r=2$) with 10 continuous physicochemical descriptors ($\mathbf{d}_i \in \mathbb{R}^{10}$: MW, $\mathrm{LogP}$, TPSA, HBD, HBA, rotatable bonds, aromatic rings, heavy-atom count, $\mathrm{FractionCSP3}$, and QED).
+
+To map $\mathbf{x}_{i,\mathrm{full}}$ onto $d$ qubits without erasing global drug-likeness signal (as in pure fingerprint autoencoders \cite{dorsey2024antimalarial}) and without leaking validation/test statistics (as in QKDTI \cite{pallavi2025qkdti}), Stage~3 executes the \texttt{descriptors\_plus\_pca} reducer \textbf{fit \emph{exclusively} on $\mathcal{D}_{\mathrm{train}}$}:
+\begin{enumerate}
+  \item Z-score standardizers are fit on $\mathcal{D}_{\mathrm{train}}$ descriptors, and the top $k = \lfloor d/2 \rfloor$ descriptors ranked by absolute point-biserial correlation with $y_{\mathrm{train}}$ are retained alongside the top $d - k$ principal components fit on $\mathcal{D}_{\mathrm{train}}$ ECFP4 vectors.
+  \item Train-fitted quantile/min-max bounds map reduced vectors linearly into $\tilde{\mathbf{x}}_i \in [0, \pi]^d$ (clipped cleanly on unseen validation/test compounds) for rotation-based feature maps.
+  \item For amplitude encoding, unclipped standardized vectors $\mathbf{z}_i \in \mathbb{R}^d$ are mapped onto unit-$L_2$ state amplitudes $\hat{\mathbf{x}}_i = \mathbf{z}_i / \max(\|\mathbf{z}_i\|_2, \epsilon)$, with zero-norm fallback onto $|0\rangle^{\otimes n}$.
+\end{enumerate}
+Automated perturbation tests verify that adding $+10^4$ to every validation and test feature alters $\tilde{\mathbf{x}}_{\mathrm{train}}$ by less than $10^{-12}$.
+
+\subsection{Quantum Feature Maps, Variational Ansatz, and Fidelity Kernel Arm}
+To guarantee an unconfounded architectural comparison, both quantum paradigms consume the same reduced representations $\tilde{\mathbf{x}}_i \in [0,\pi]^d$ (or $\hat{\mathbf{x}}_i$ for amplitude encoding) across \textbf{five gate-level encoding families}:
+\begin{enumerate}
+  \item \textbf{Basis Encoding ($d$ qubits):} each feature is thresholded at the midpoint of $[0,\pi]$ and written into a computational basis state by Pauli-$X$ flips, so the circuit starts from a single $d$-bit bitstring.
+  \item \textbf{Angle Encoding ($d$ qubits):} a Hadamard layer puts every wire in uniform superposition and one single-qubit $R_Y$ rotation per wire imprints a feature, yielding an unentangled product state.
+  \item \textbf{Amplitude Encoding ($n = \lceil \log_2 d \rceil$ qubits):} the $L_2$-normalized feature vector is written directly into the Hilbert-space amplitudes, so $d=8$ needs only $n=3$ qubits \cite{wang2025qvf}.
+  \item \textbf{IQP / $ZZ$ Feature Map ($d$ qubits):} a Hadamard layer, single-qubit $R_Z$ rotations, and nearest-neighbor CNOT--$R_Z$--CNOT blocks implement diagonal $ZZ$ Ising couplings, injecting first-order features plus pairwise interactions $\tilde{x}_j \tilde{x}_{j+1}$ between adjacent wires.
+  \item \textbf{Data Re-Uploading ($d$ qubits, $L$ layers):} the angle-encoding unitary is re-applied before every trainable variational block, interleaving data and weights to expand the accessible truncated Fourier spectrum.
+\end{enumerate}
+
+\textbf{Variational quantum classifier (\texttt{VQC}) and entanglement ablation:} For standard state-preparation maps, $L=2$ variational layers $W^{(\ell)}(\boldsymbol{\theta}^{(\ell)})$ apply single-qubit $R_Y(\theta_{\ell,j,0})$ and $R_Z(\theta_{\ell,j,1})$ rotations on every wire, followed in the \texttt{Entanglement-ON} (\texttt{linear}) configuration by a nearest-neighbor CNOT chain $\prod_{j=0}^{n_q-2} \mathrm{CNOT}_{j,j+1}$. In the Stage~4a \texttt{Entanglement-OFF} (\texttt{none}) ablation all ansatz CNOTs are removed while single-qubit rotation counts, seeds, and training budgets are held identical. To avoid barren plateaus, weights start near the identity, $\theta_{\ell,j,c} \sim \mathcal{N}(0, 0.01^2)$, and exact analytical gradients follow the $\pi/2$ parameter-shift rule:
+\begin{equation}
+  \frac{\partial \langle Z_0 \rangle}{\partial \theta_k} = \frac{1}{2}\!\left(\langle Z_0 \rangle_{\theta_k + \frac{\pi}{2}} - \langle Z_0 \rangle_{\theta_k - \frac{\pi}{2}}\right).
+\end{equation}
+Class probabilities come from a local qubit-0 Pauli-$Z$ readout through a calibrated affine logistic head $\hat{p}(y=1|\mathbf{x}) = \sigma(\alpha \langle Z_0(\mathbf{x},\boldsymbol{\theta}) \rangle + \beta)$, optimized under class-weighted binary cross-entropy with Adam.
+
+\textbf{Fidelity quantum kernel baseline (\texttt{QSVC}):} Stage~4b computes the exact positive-semidefinite pairwise state-fidelity Gram matrix without Nystr\"om truncation:
+\begin{equation}
+  K(\mathbf{x}_i, \mathbf{x}_j) = \left|\langle 0^{\otimes n_q} | U_\phi^\dagger(\mathbf{x}_i) U_\phi(\mathbf{x}_j) | 0^{\otimes n_q} \rangle\right|^2,
+\end{equation}
+and fits a convex soft-margin Support Vector Classifier with regularization $C \in \{0.1, 1.0, 10.0, 50.0\}$ selected strictly on validation-split AUROC, followed by Platt probability calibration.
+
+\subsection{Compression Deconvolution and Statistical Protocol}
+To disentangle classical dimensionality reduction from quantum Hilbert-space classification, tuned classical controls (Logistic Regression, Random Forest, and native XGBoost) are evaluated on both $\mathbf{x}_{\mathrm{full}}$ ($2058$-D) and $\tilde{\mathbf{x}}_d$ ($d=8$), yielding \textbf{three orthogonal performance deltas}:
+\begin{align}
+  \Delta_{\mathrm{comp}} &= \mathrm{AUROC}_{\mathrm{cls}}(\mathbf{x}_{\mathrm{full}}) - \mathrm{AUROC}_{\mathrm{cls}}(\tilde{\mathbf{x}}_d), \\
+  \Delta_{\mathrm{quant}} &= \mathrm{AUROC}_{\mathrm{quant}}(\tilde{\mathbf{x}}_d) - \mathrm{AUROC}_{\mathrm{cls}}(\tilde{\mathbf{x}}_d), \\
+  \Delta_{\mathrm{e2e}} &= \mathrm{AUROC}_{\mathrm{quant}}(\tilde{\mathbf{x}}_d) - \mathrm{AUROC}_{\mathrm{cls}}(\mathbf{x}_{\mathrm{full}}) \nonumber \\
+                        &= \Delta_{\mathrm{quant}} - \Delta_{\mathrm{comp}}.
+\end{align}
+All test metrics—Area Under the ROC Curve (AUROC), $\mathrm{F1}$, and Matthews Correlation Coefficient (MCC)—are accompanied by 95\% confidence intervals computed via stratified bootstrap resampling of the locked test partition.
+
+\subsection{Cross-Framework $10^{-6}$ Parity Gate and Heron ZNE Ladder}
+PennyLane orders multi-qubit statevectors big-endian ($|q_0 q_1 \dots q_{n-1}\rangle$) whereas Qiskit is little-endian ($|q_{n-1} \dots q_1 q_0\rangle$). Stage~6 rebuilds the validation-selected frozen VQC checkpoint as a native \texttt{qiskit.QuantumCircuit} and enforces a hard pre-hardware gate across all test molecules:
+\begin{equation}
+\begin{split}
+  \delta_{\mathrm{parity}} = \max_{\mathbf{x}_i \in \mathcal{D}_{\mathrm{test}}} \Big| &\langle Z_0 \rangle_{\mathrm{PL}}(\mathbf{x}_i, \boldsymbol{\theta}^*) \\
+  &- \langle Z_0 \rangle_{\mathrm{Qiskit}}(\mathbf{x}_i, \boldsymbol{\theta}^*) \Big| \le 10^{-6}.
+\end{split}
+\end{equation}
+Upon passing parity, the frozen circuit is evaluated across a three-tier superconducting fidelity ladder calibrated to IBM Heron~r2 specifications (\texttt{ibm\_kingston\_heron\_r2\_calibrated}: $T_1 = 240\ \mu\mathrm{s}$, $T_2 = 160\ \mu\mathrm{s}$, $\tau_{1\mathrm{Q}} = 32\ \mathrm{ns}$, $\tau_{2\mathrm{Q}} = 68\ \mathrm{ns}$, $\epsilon_{1\mathrm{Q}} = 2.5 \times 10^{-4}$, $\epsilon_{2\mathrm{Q}} = 3.5 \times 10^{-3}$, readout flip $\epsilon_{\mathrm{RO}} = 1.2 \times 10^{-2}$, $S = 4096$ shots) via exact Kraus density-matrix evolution $\rho \mapsto \sum_m K_m \rho K_m^\dagger$. Tier~3 applies digital gate folding $G \mapsto G(G^\dagger G)^k$ at odd scale factors $\lambda = 2k + 1 \in \{1, 3, 5\}$, inverts the $2 \times 2$ readout assignment matrix at each scale, and linearly Richardson-extrapolates $\langle Z_0 \rangle(\lambda)$ to $\lambda \to 0$.
+
+% ============================================================================
+\section{Experimental Results}
+\label{sec:results}
+
+All results reported below were generated in \textbf{reproducible run \texttt{20261207T045145Z\_f8dce054}} (\texttt{seed=42}) executing the native software stack: Python~3.11.9, RDKit~2026.09.3, scikit-learn~1.9.1, XGBoost~3.2.0, PennyLane~0.45.1, Qiskit~2.6.3, and Qiskit~Aer~0.18.4.
+
+\subsection{Curated EGFR Dataset and Publication-Split Characteristics}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_egfr_dataset_eda.pdf}
+\caption{Exploratory analysis of the curated ChEMBL EGFR (\texttt{CHEMBL203}) dataset ($N=607$ unique compounds): (a) deduplicated median $\mathrm{pIC}_{50}$ potency histogram relative to the pre-registered $1\ \mu\mathrm{M}$ ($\tau=6.0$) threshold; (b) zero-overlap publication (\texttt{doc\_id}) splits.}
+\label{fig:eda}
+\end{figure}
+
+Stage~1 yielded $N = 607$ unique deduplicated small molecules from 35 medicinal-chemistry publications (Fig.~\ref{fig:eda}a). At $\mathrm{pIC}_{50} \ge 6.0$ the set contains \textbf{357 active} inhibitors ($58.8\%$) and \textbf{250 inactive} compounds ($41.2\%$), with a $91.1\%$ native RDKit Lipinski Rule-of-Five compliance rate. \textbf{Zero-overlap document partitioning} (\texttt{seed=42}, Fig.~\ref{fig:eda}b) assigned 428 molecules (23 publications, $60.3\%$ active) to \texttt{train}, 91 (7 publications, $61.5\%$ active) to \texttt{val}, and 88 (5 unseen publications, $48.9\%$ active) to the locked \texttt{test} split, with automated tests confirming zero shared \texttt{molecule\_chembl\_id} or \texttt{doc\_id} across partitions.
+
+\subsection{Headline Classical, Quantum Kernel, and Variational Benchmark}
+
+\begin{table*}[t]
+\centering
+\caption{EGFR (\texttt{CHEMBL203}) Bioactivity Classification Benchmark on the Locked Zero-Overlap Publication Test Split ($N_{\mathrm{test}} = 88$, \texttt{seed=42}, Run \texttt{20261207T045145Z\_f8dce054})}
+\label{tab:benchmark}
+\footnotesize
+\setlength{\tabcolsep}{4.8pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.40cm} Y L{1.85cm} L{2.10cm} R{1.15cm} C{2.70cm} C{0.80cm} C{0.90cm} R{1.30cm}}
+\toprule
+\textbf{Paradigm} & \textbf{Model} & \textbf{Feature View} & \textbf{Encoding / Topology} & \textbf{Params} & \textbf{Test AUROC [95\% CI]} & \textbf{F1} & \textbf{MCC} & \textbf{$\Delta$ vs.\ $\mathrm{LR}_{d=8}$} \\
+\midrule
+\multirow{3}{*}{Classical (Full)}
+  & Logistic Regression & Full (2058-D) & — & 2,059 & \textbf{0.961} [0.922, 0.989] & \textbf{0.900} & \textbf{0.825} & $+0.058$ \\
+  & XGBoost / GBDT & Full (2058-D) & — & 1,200 & 0.948 [0.899, 0.983] & 0.850 & 0.733 & $+0.044$ \\
+  & Random Forest & Full (2058-D) & — & 4,252 & 0.913 [0.845, 0.970] & 0.843 & 0.706 & $+0.010$ \\
+\midrule
+\multirow{3}{*}{Classical ($d=8$)}
+  & Random Forest & Matched ($d=8$) & — & 5,016 & \textbf{0.904} [0.832, 0.966] & \textbf{0.900} & \textbf{0.825} & $+0.001$ \\
+  & XGBoost / GBDT & Matched ($d=8$) & — & 1,200 & \textbf{0.904} [0.837, 0.963] & 0.886 & 0.805 & $+0.001$ \\
+  & Logistic Regression & Matched ($d=8$) & — & 9 & 0.903 [0.826, 0.960] & 0.837 & 0.682 & $0.000$ \\
+\midrule
+\multirow{2}{*}{Quantum Kernel}
+  & \texttt{QSVC (IQP)} & Matched ($d=8$) & IQP ($ZZ$), fidelity & 80 SVs & \textbf{0.892} [0.817, 0.955] & 0.694 & 0.287 & $-0.011$ \\
+  & \texttt{QSVC (Angle)} & Matched ($d=8$) & Angle ($R_Y$), fidelity & 58 SVs & 0.863 [0.788, 0.930] & \textbf{0.814} & \textbf{0.636} & $-0.041$ \\
+\midrule
+\multirow{5}{*}{Variational QNN}
+  & \texttt{VQC (Amplitude)} & Matched (3q) & Amplitude, Linear CNOT & \textbf{14} & \textbf{0.857} [0.766, 0.930] & \textbf{0.775} & \textbf{0.595} & $-0.046$ \\
+  & \texttt{VQC (Angle)} & Matched (8q) & Angle, Linear CNOT & 34 & 0.668 [0.539, 0.772] & 0.687 & 0.314 & $-0.235$ \\
+  & \texttt{VQC (IQP)} & Matched (8q) & IQP, Linear CNOT & 34 & 0.663 [0.526, 0.760] & 0.441 & 0.140 & $-0.240$ \\
+  & \texttt{VQC (Re-uploading)} & Matched (8q) & Re-upload, Linear CNOT & 34 & 0.658 [0.527, 0.764] & 0.631 & 0.096 & $-0.245$ \\
+  & \texttt{VQC (Basis)} & Matched (8q) & Basis, Linear CNOT & 34 & 0.300 [0.192, 0.418] & 0.656 & 0.000 & $-0.603$ \\
+\midrule
+\multirow{2}{*}{Entanglement-Off}
+  & \texttt{VQC (IQP, Ent-OFF)} & Matched (8q) & IQP, No Ansatz CNOTs & 34 & 0.658 [0.526, 0.780] & 0.716 & 0.354 & $-0.245$ \\
+  & \texttt{VQC (Angle, Ent-OFF)} & Matched (8q) & Angle, No Ansatz CNOTs & 34 & 0.585 [0.466, 0.702] & 0.656 & 0.000 & $-0.319$ \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_headline_benchmark.pdf}
+\caption{Locked test-set AUROC and 95\% stratified bootstrap confidence intervals across all 15 classical, quantum kernel, variational, and entanglement-ablated classifiers on ChEMBL EGFR (\texttt{CHEMBL203}, $d=8$ qubits). Quantum learners were trained on a stratified 96-compound subset of \texttt{train} (12 epochs for VQC) to keep local statevector parameter-shift sweeps tractable on CPU.}
+\label{fig:benchmark}
+\end{figure*}
+
+Table~\ref{tab:benchmark} and Fig.~\ref{fig:benchmark} report the full 15-model comparison. To keep exact parameter-shift training tractable on CPU across seven variational circuits, every quantum model is trained on the same deterministic stratified 96-compound subset of \texttt{train} ($12$ epochs, batch size $16$, learning rate $0.05$), whereas classical baselines use all $428$ training molecules. Even under this conservative cap, three tiers emerge:
+\begin{enumerate}
+  \item \textbf{Full-feature classical ceiling:} L2-regularized Logistic Regression on the full 2058-D native RDKit vector attains the highest discrimination at $0.961$ AUROC ($95\%$ CI $[0.922, 0.989]$, $\mathrm{F1}=0.900$, $\mathrm{MCC}=0.825$), ahead of native XGBoost ($0.948$) and Random Forest ($0.913$), confirming that high-dimensional linear hyperplanes over sparse circular substructures form an exceptionally strong kinase-series baseline \cite{sheoran2025robust}.
+  \item \textbf{Competitive kernels and amplitude VQC at matched $d=8$:} on the identical 8-D \texttt{descriptors\_plus\_pca} view all three classical baselines converge to $0.903$--$0.904$ AUROC. In that space \texttt{QSVC (IQP)} reaches $0.892$ ($[0.817, 0.955]$), \texttt{QSVC (Angle)} reaches $0.863$ with strong balance ($\mathrm{F1}=0.814$, $\mathrm{MCC}=0.636$), and 3-qubit \texttt{VQC (Amplitude)} reaches $0.857$ ($\mathrm{F1}=0.775$, $\mathrm{MCC}=0.595$) using only \emph{14 trainable parameters} (12 rotation angles plus logistic scale and bias); all three bootstrap intervals overlap substantially with their matched classical counterparts.
+  \item \textbf{Optimization gap in 8-qubit rotation VQCs and basis collapse:} 8-qubit rotation VQCs (\texttt{Angle}: $0.668$, \texttt{IQP}: $0.663$, re-uploading: $0.658$ AUROC; 34 parameters each) trail both their exact kernel counterparts and \texttt{VQC-Amplitude} under the 12-epoch/96-sample budget. Because \texttt{QSVC} and \texttt{VQC} share the \emph{exact same} \texttt{Angle} and \texttt{IQP} state-preparation unitaries, the $+0.195$ to $+0.229$ AUROC advantage of the kernel shows that the quantum feature space preserves discriminative chemical geometry; the variational loss therefore stems from finite-epoch non-convex optimization over a single local observable ($\langle Z_0\rangle$) rather than from feature-map expressibility. \texttt{VQC (Basis)} collapses to $0.300$ AUROC ($\mathrm{MCC}=0.000$) because binarizing continuous descriptors at $\pi/2$ destroys potency ordering and yields zero input gradients.
+\end{enumerate}
+
+\subsection{Deconvolving Compression Loss vs.\ Quantum Effect}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig_deconvolution_and_ablations.pdf}
+\caption{Deconvolution and component ablation analysis on EGFR (\texttt{CHEMBL203}, $d=8$): (a) separating classical dimensionality-compression loss ($\Delta_{\mathrm{comp}} = 0.058$) from matched-dimension quantum kernel and variational effects; (b) causal light-cone entanglement ablation comparing linear CNOT chains against product-state ans\"atze.}
+\label{fig:ablations}
+\end{figure*}
+
+Fig.~\ref{fig:ablations}a illustrates the orthogonal delta decomposition that resolves the Dorsey et al.\ \cite{dorsey2024antimalarial} and Garg and Garg \cite{garg2026potency} dimensionality confounder. Compressing 2058-dimensional native RDKit features to $d=8$ costs only $\Delta_{\mathrm{comp}} = +0.0578$ AUROC for Logistic Regression ($0.9612 \rightarrow 0.9034$), $+0.0437$ for XGBoost ($0.9478 \rightarrow 0.9041$), and $+0.0088$ for Random Forest ($0.9132 \rightarrow 0.9044$). Retaining the \textbf{four top train-correlated physicochemical descriptors} alongside four orthogonal ECFP4 principal axes \textbf{preserves over $90\%$ of test AUROC}, avoiding the $0.84 \rightarrow 0.63$ collapse seen in pure fingerprint autoencoders \cite{dorsey2024antimalarial}.
+
+Measured strictly against the matched $d=8$ Logistic Regression baseline ($0.9034$), the quantum effect $\Delta_{\mathrm{quant}}$ depends strongly on optimization paradigm and Hilbert-space dimension:
+\begin{itemize}
+  \item For convex \texttt{QSVC (IQP)}, $\Delta_{\mathrm{quant}} = -0.0109$ AUROC ($\Delta_{\mathrm{e2e}} = -0.0687$): statistical parity with matched classical classifiers, despite training on 96 molecules versus 428.
+  \item For 3-qubit \texttt{VQC (Amplitude)}—directly answering Garg and Garg's \cite{garg2026potency} call for amplitude encoding on ChEMBL potency—$\Delta_{\mathrm{quant}} = -0.0460$ ($\Delta_{\mathrm{e2e}} = -0.1038$) with no majority-class collapse ($\mathrm{MCC} = 0.595$) and $358\times$ fewer parameters than Random Forest ($14$ vs.\ $5{,}016$).
+  \item For the 8-qubit hardware-rehearsed \texttt{VQC (Angle)}, $\Delta_{\mathrm{quant}} = -0.2354$ ($\Delta_{\mathrm{e2e}} = -0.2932$), so \textbf{80.3\%} of its end-to-end gap to full classical screening arises from shallow variational under-convergence rather than classical feature compression ($19.7\%$).
+\end{itemize}
+
+\subsection{Causal Light-Cone Physics of Entanglement Ablations}
+\label{sec:entanglement}
+Fig.~\ref{fig:ablations}b explains why entanglement removal sometimes degrades QML classifiers and sometimes has no effect \cite{bowles2024better}. In \texttt{VQC (Angle)} the encoding $U_{\mathrm{angle}}(\tilde{\mathbf{x}}) = \bigotimes_{j=0}^{7} R_Y(\tilde{x}_j)H_j$ prepares an unentangled product state; removing the ansatz CNOTs collapses the backward causal light-cone of the local measurement $Z_0 \otimes I^{\otimes 7}$ onto wire $q_0$, leaving features on $q_1 \dots q_7$ mathematically unobservable at readout. AUROC therefore drops by $-0.0835$ ($0.6680 \rightarrow 0.5845$) and MCC from $0.314$ to $0.000$.
+
+In \texttt{VQC (IQP)}, by contrast, the feature map already applies nearest-neighbor entangling interactions $e^{-i\frac{\tilde{x}_j\tilde{x}_{j+1}}{2}Z_j Z_{j+1}}$ before the ansatz, so qubit~0 stays coupled to multi-feature correlations generated during encoding. Removing ansatz CNOTs leaves AUROC essentially unchanged ($0.6633$ vs.\ $0.6584$, $\Delta = -0.0049$) and slightly raises thresholded F1 ($0.716$ vs.\ $0.441$) through smoother single-qubit optimization landscapes.
+
+\subsection{Sample-Efficiency Learning Curves in Low-Data Regimes}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig_sample_efficiency_and_zne.pdf}
+\caption{Low-data generalization and superconducting hardware noise rehearsal on EGFR (\texttt{CHEMBL203}): (a) locked test-set AUROC across $\{10\%, 25\%, 50\%, 100\%\}$ stratified training fractions ($d=8$); (b) per-molecule predicted probability parity across all $N_{\mathrm{test}}=88$ test compounds under calibrated IBM Heron (\texttt{ibm\_kingston}) Kraus noise before and after unitary-folding ZNE ($\lambda \in \{1,3,5\}$) + readout inversion.}
+\label{fig:zne}
+\end{figure*}
+
+To probe emerging-target regimes where assay annotations are scarce, Fig.~\ref{fig:zne}a tracks locked test AUROC across $\{10\%, 25\%, 50\%, 100\%\}$ stratified training fractions. Matched $d=8$ classical models saturate quickly on leakage-free descriptor-plus-PCA features: Logistic Regression rises from $0.888$ ($10\%$, $n=43$) to $0.903$ ($100\%$, $n=428$) and XGBoost holds $0.916$--$0.904$. Both quantum architectures scale smoothly and monotonically over sub-fractions of the 96-compound quantum pool ($n \in \{10, 24, 48, 96\}$): \texttt{QSVC (IQP)} climbs $0.857 \rightarrow 0.872 \rightarrow 0.887 \rightarrow 0.892$, and 14-parameter \texttt{VQC (Amplitude)} improves $0.817 \rightarrow 0.821 \rightarrow 0.837 \rightarrow 0.857$. With only \textbf{10 stratified training compounds}, \texttt{QSVC (IQP)} already generalizes to $\mathbf{0.857}$ AUROC on unseen publications.
+
+\subsection{Cross-Framework Parity and Three-Tier Heron ZNE Ladder}
+
+\begin{table}[t]
+\centering
+\caption{Stage~6 Three-Tier Simulator-to-Hardware Fidelity \& ZNE Ladder on \texttt{ibm\_kingston\_heron\_r2\_calibrated} (Frozen 8q \texttt{VQC-Angle}, 14 CNOTs, 4,096 Shots)}
+\label{tab:zne}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\columnwidth}{Y C{2.72cm} C{0.68cm} C{0.98cm} C{1.22cm}}
+\toprule
+\textbf{Execution Tier} & \textbf{AUROC [95\% CI]} & \textbf{F1} & \textbf{$|\Delta\mathrm{AUC}|$} & \textbf{$\mathrm{MAE}\langle Z_0\rangle$} \\
+\midrule
+1.\ Ideal Statevector\textsuperscript{a} & 0.668 [0.539, 0.772] & 0.687 & 0.0000 & 0.00000 \\
+2.\ Heron Noise (Raw) & 0.665 [0.538, 0.771] & 0.687 & 0.0026 & 0.03457 \\
+3.\ ZNE + RO Mitigated\textsuperscript{b} & 0.665 [0.539, 0.773] & 0.687 & 0.0034 & \textbf{0.01350} \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\begin{flushleft}
+\scriptsize \textsuperscript{a}PennyLane$\leftrightarrow$Qiskit little-endian parity verified across all 88 test molecules: $\max |\Delta\langle Z_0\rangle| = 8.88 \times 10^{-16} \le 10^{-6}$.\\
+\textsuperscript{b}Odd-factor unitary gate folding $\lambda \in \{1,3,5\}$ + readout matrix inversion ($60.9\%$ reduction in $\mathrm{MAE}(\langle Z_0\rangle)$).
+\end{flushleft}
+\end{table}
+
+For hardware rehearsal the pipeline automatically selected the best validation-performing hardware-native 8-qubit circuit with explicit two-qubit structure (\texttt{VQC-Angle}, $8$ qubits, $L=2$ layers, $14$ linear CNOTs, $4{,}096$ shots). Before any noise was applied, the automated little-endian verifier confirmed exact expectation-value agreement across all $N_{\mathrm{test}}=88$ molecules:
+\[
+  \max_{i \in \{1,\dots,88\}} \left|\langle Z_0\rangle_{\mathrm{PL}}(\mathbf{x}_i) - \langle Z_0\rangle_{\mathrm{Qiskit}}(\mathbf{x}_i)\right| = 8.88 \times 10^{-16},
+\]
+well within the $10^{-6}$ pre-registered tolerance.
+
+Table~\ref{tab:zne} and Fig.~\ref{fig:zne}b summarize the three-tier IBM Heron~r2 rehearsal. Under unmitigated $T_1/T_2$ relaxation, depolarizing two-qubit errors ($\epsilon_{2\mathrm{Q}} = 3.5 \times 10^{-3}$), readout bit-flips ($\epsilon_{\mathrm{RO}} = 1.2 \times 10^{-2}$), and finite-shot sampling, predictions contract slightly toward the maximally mixed zero expectation, producing an observable error of $\mathrm{MAE}(\langle Z_0\rangle) = 0.03457$ (red circles sagging below the $y=x$ diagonal at high $\hat{p}$). Because monotonic shrinkage preserves rank ordering over shallow 14-CNOT circuits, unmitigated AUROC drifts by only $|\Delta\mathrm{AUROC}| = 0.0026$ ($0.668 \rightarrow 0.665$), in sharp contrast to the $-0.064$ drop reported for deeper unmitigated 71-qubit circuits \cite{giraldo2026dyrk1a}. Gate-folding ZNE ($\lambda \in \{1, 3, 5\}$) with readout assignment-matrix inversion restores calibration onto the identity diagonal (teal triangles), cutting observable error by \textbf{60.9\%} to $\mathrm{MAE}(\langle Z_0\rangle) = 0.01350$ at $|\Delta\mathrm{AUROC}| = 0.0034 \ll 0.10$.
+
+% ============================================================================
+\section{Discussion, Threats to Validity, and Limitations}
+\label{sec:discussion}
+
+\subsection{When Do Quantum Layers Add Value in Virtual Screening?}
+Synthesizing the deconvolved EGFR results yields four design rules for hybrid cheminformatics pipelines:
+\begin{enumerate}
+  \item \textbf{Preserve physicochemical priors during reduction:} combining train-correlated macroscopic descriptors (MW, $\mathrm{LogP}$, TPSA, QED) with orthogonal ECFP4 PCA axes keeps compression loss small ($\Delta_{\mathrm{comp}} = 0.058$ at $d=8$), so quantum classifiers receive pharmacophorically meaningful inputs.
+  \item \textbf{Prefer exact fidelity kernels or compact amplitude circuits at small $N$:} when data or epoch budgets are constrained ($N \lesssim 10^2$), convex kernel SVMs ($0.892$ AUROC, $0.857$ from just 10 molecules) and logarithmic-width amplitude VQCs (3 qubits, 14 parameters, $0.857$) outperform wider $d$-qubit rotation VQCs at the same budget (Section~\ref{sec:results}).
+  \item \textbf{Match ansatz entanglement to feature-map topology:} after a product-state (\texttt{Angle}) encoding the ansatz CNOTs are load-bearing, whereas an \texttt{IQP} map already supplies the coupling (Section~\ref{sec:entanglement}).
+  \item \textbf{Target calibration-sensitive tasks with ZNE:} on shallow Heron-class circuits ($\le 14$ two-qubit gates) rank-based AUROC is resilient to uniform depolarizing shrinkage, whereas probability calibration degrades visibly and recovers $60.9\%$ of its error under ZNE plus readout inversion.
+\end{enumerate}
+
+\subsection{Was QML Handicapped by Feature Selection?}
+The reduction in Stage~3 is \textbf{\emph{statistical rather than chemical}}. The $d=8$ view is produced by an unsupervised PCA over 2048 ECFP bits plus a univariate point-biserial screen over 10 descriptors; at no point does the pipeline apply domain-informed, wrapper-based, or activity-supervised \emph{feature selection} to the input chemistry. This is the most plausible non-quantum explanation for why no QML model approached the classical ceiling, and it must temper any conclusion about quantum expressibility:
+\begin{itemize}
+  \item \textbf{Unsupervised components discard pharmacophores blindly:} PCA maximizes variance, not activity, so fingerprint bits encoding hinge-binding motifs can be traded away for high-variance, activity-irrelevant substructures; the four retained components are not guaranteed to span the adenine-pocket pharmacophore.
+  \item \textbf{A univariate descriptor screen favors the classical inductive bias:} ranking descriptors by absolute point-biserial correlation keeps monotonically informative columns and discards interaction-only features—precisely the signal that tree ensembles and kernel methods reconstruct well and that a shallow circuit with a single local observable cannot.
+  \item \textbf{No selection was tuned for the quantum arm:} $d$ was fixed at 8 and the reducer was never swept, so quantum models were never given a representation chosen for their own encoding, such as amplitude-index-aligned bit subsets or a kernel-target-aligned feature subset.
+  \item \textbf{Selection is nonetheless not the whole story:} \texttt{QSVC} and \texttt{VQC} consume the same 8-D input yet differ by $+0.195$--$+0.229$ AUROC, so feature quality alone cannot explain the variational shortfall—optimization contributes independently.
+  \item \textbf{A controlled follow-up would settle the attribution:} repeating the sweep with supervised mutual-information or wrapper selection, an activity-weighted ECFP subset, and a width sweep $d \in \{8, 12, 16, 24\}$ separates representation effects from optimizer effects.
+\end{itemize}
+We therefore report the negative result as \emph{conditional}: on a generically reduced 8-D view under a capped optimization budget, no quantum model beat its matched classical baseline. A chemistry-aware selection stage remains a live alternative explanation that current QML benchmark literature, including this study, does not control.
+
+\subsection{Threats to Validity}
+\begin{itemize}
+  \item \textbf{Single target:} every result is from EGFR (\texttt{CHEMBL203}); generalization to other kinase or protease families is untested here.
+  \item \textbf{Compute-capped quantum training:} quantum learners saw 96 of 428 training molecules for 12 epochs, so variational results are a lower bound rather than a converged estimate.
+  \item \textbf{Simulated hardware:} Stage~6 uses calibrated Kraus noise, not a live QPU; device drift, crosstalk, and recalibration between jobs are absent from the model.
+  \item \textbf{Statistical power:} the locked test split holds 88 molecules, so confidence intervals are wide and differences below roughly $0.03$ AUROC are not resolvable.
+\end{itemize}
+
+% ============================================================================
+\section{Conclusion and Data/Code Availability}
+
+We presented an open, leakage-controlled benchmark that deconvolves classical dimensionality compression, quantum encoding expressibility, entanglement light-cones, low-data sample efficiency, and superconducting hardware noise on curated ChEMBL EGFR bioactivity data. Dual-view classical baselines compared against five quantum encoding families in both variational and fidelity-kernel paradigms show that \textbf{(i)} descriptor-plus-PCA reduction limits compression loss to $0.058$ AUROC, \textbf{(ii)} convex \texttt{QSVC-IQP} ($0.892$) and a 14-parameter 3-qubit \texttt{VQC-Amplitude} ($0.857$) approach matched classical accuracy ($0.903$) without exceeding it, \textbf{(iii)} entanglement utility is governed by the observable causal light-cone, and \textbf{(iv)} unitary-folding ZNE cuts calibrated Heron observable error by $60.9\%$. The decisive open variable is representation: because the shared $d=8$ view was never feature-selected for chemistry, the negative verdict on quantum advantage here is conditional on that preprocessing choice rather than on the paradigm itself.
+
+\textbf{Code and reproducibility:} the complete source code, pre-registered TOML configuration, 25 automated \texttt{pytest} checks, figure generator, and SHA-256 run manifest (\texttt{20261207T045145Z\_f8dce054}) are openly available at \url{https://github.com/ali-320/hybrid-QNN}. Bioactivity data derive from ChEMBL under the CC-BY-SA~4.0 license \cite{zdrazil2024chembl}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

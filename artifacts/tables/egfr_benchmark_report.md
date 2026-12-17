@@ -2,33 +2,33 @@
 
 - **Data Source:** `chembl203_cached_rest` (607 unique deduplicated EGFR compounds, cutoff $\text{pIC}_{50} \ge 6.0$)
 - **Leakage-Safe Document Split (`seed=42`):** `train=428` (60.3% active) · `val=91` (61.5% active) · `test=88` (48.9% active)
-- **PennyLane $\leftrightarrow$ Qiskit Statevector Parity Check:** `PASS` ($\max |\Delta \langle Z_0 \rangle| = 2.78e-16 \le 10^{-6}$)
+- **PennyLane $\leftrightarrow$ Qiskit Statevector Parity Check:** `PASS` ($\max |\Delta \langle Z_0 \rangle| = 8.88e-16 \le 10^{-6}$)
 
 ## 1. Headline Classical vs. Quantum Kernel vs. Variational Benchmark
 
 | Paradigm | Model | Feature View | Params / SVs | Test AUROC [95% CI] | F1 | MCC |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| Classical | **Logistic Regression** | Full (2058 dims) | 2059 | `0.944 [0.897, 0.981]` | 0.850 | 0.733 |
-| Classical | **Logistic Regression** | Matched (d=8) | 9 | `0.877 [0.793, 0.947]` | 0.829 | 0.684 |
-| Classical | **Random Forest** | Full (2058 dims) | 4702 | `0.920 [0.856, 0.970]` | 0.857 | 0.728 |
-| Classical | **Random Forest** | Matched (d=8) | 5106 | `0.858 [0.773, 0.938]` | 0.847 | 0.704 |
-| Classical | **XGBoost / GBDT** | Full (2058 dims) | 800 | `0.936 [0.875, 0.979]` | 0.829 | 0.684 |
-| Classical | **XGBoost / GBDT** | Matched (d=8) | 800 | `0.872 [0.792, 0.943]` | 0.850 | 0.733 |
-| Quantum Kernel | **QSVC (ANGLE)** | Matched (d=8) | 78 | `0.882 [0.799, 0.949]` | 0.791 | 0.573 |
-| Quantum Kernel | **QSVC (IQP)** | Matched (d=8) | 82 | `0.856 [0.767, 0.932]` | 0.672 | 0.184 |
-| Variational QNN | **VQC (basis, Linear CNOT)** | Matched (d=8) | 34 | `0.222 [0.122, 0.337]` | 0.682 | 0.240 |
-| Variational QNN | **VQC (angle, Linear CNOT)** | Matched (d=8) | 34 | `0.842 [0.749, 0.919]` | 0.764 | 0.524 |
-| Variational QNN | **VQC (angle, None (Ablation))** | Matched (d=8) | 34 | `0.708 [0.597, 0.808]` | 0.673 | 0.214 |
-| Variational QNN | **VQC (amplitude, Linear CNOT)** | Matched (d=8) | 14 | `0.858 [0.770, 0.936]` | 0.847 | 0.704 |
-| Variational QNN | **VQC (iqp, Linear CNOT)** | Matched (d=8) | 34 | `0.722 [0.617, 0.829]` | 0.688 | 0.347 |
-| Variational QNN | **VQC (iqp, None (Ablation))** | Matched (d=8) | 34 | `0.744 [0.643, 0.842]` | 0.716 | 0.354 |
-| Variational QNN | **VQC (reuploading, Linear CNOT)** | Matched (d=8) | 34 | `0.783 [0.679, 0.878]` | 0.720 | 0.388 |
+| Classical | **Logistic Regression** | Full (2058 dims) | 2059 | `0.961 [0.922, 0.989]` | 0.900 | 0.825 |
+| Classical | **Logistic Regression** | Matched (d=8) | 9 | `0.903 [0.826, 0.960]` | 0.837 | 0.682 |
+| Classical | **Random Forest** | Full (2058 dims) | 4252 | `0.913 [0.845, 0.970]` | 0.843 | 0.706 |
+| Classical | **Random Forest** | Matched (d=8) | 5016 | `0.904 [0.832, 0.966]` | 0.900 | 0.825 |
+| Classical | **XGBoost / GBDT** | Full (2058 dims) | 1200 | `0.948 [0.899, 0.983]` | 0.850 | 0.733 |
+| Classical | **XGBoost / GBDT** | Matched (d=8) | 1200 | `0.904 [0.837, 0.963]` | 0.886 | 0.805 |
+| Quantum Kernel | **QSVC (ANGLE)** | Matched (d=8) | 58 | `0.863 [0.788, 0.930]` | 0.814 | 0.636 |
+| Quantum Kernel | **QSVC (IQP)** | Matched (d=8) | 80 | `0.892 [0.817, 0.955]` | 0.694 | 0.287 |
+| Variational QNN | **VQC (basis, Linear CNOT)** | Matched (d=8) | 34 | `0.300 [0.192, 0.418]` | 0.656 | 0.000 |
+| Variational QNN | **VQC (angle, Linear CNOT)** | Matched (d=8) | 34 | `0.668 [0.539, 0.772]` | 0.687 | 0.314 |
+| Variational QNN | **VQC (angle, None (Ablation))** | Matched (d=8) | 34 | `0.585 [0.466, 0.702]` | 0.656 | 0.000 |
+| Variational QNN | **VQC (amplitude, Linear CNOT)** | Matched (d=8) | 14 | `0.857 [0.766, 0.930]` | 0.775 | 0.595 |
+| Variational QNN | **VQC (iqp, Linear CNOT)** | Matched (d=8) | 34 | `0.663 [0.526, 0.760]` | 0.441 | 0.140 |
+| Variational QNN | **VQC (iqp, None (Ablation))** | Matched (d=8) | 34 | `0.658 [0.526, 0.780]` | 0.716 | 0.354 |
+| Variational QNN | **VQC (reuploading, Linear CNOT)** | Matched (d=8) | 34 | `0.658 [0.527, 0.764]` | 0.631 | 0.096 |
 
 ## 2. Dorsey (2024) Compression-Loss Deconvolution (Matched against Logistic Regression)
 
-- **Classical Compression Drop ($\Delta_{\text{comp}} = \text{AUROC}_{2058} - \text{AUROC}_{d}$):** `+0.0672`
-- **Matched-Dimension Quantum Delta ($\Delta_{\text{quant}} = \text{AUROC}_{\text{VQC}, d} - \text{AUROC}_{\text{LR}, d}$):** `-0.0362`
-- **End-to-End Hybrid Delta ($\Delta_{\text{e2e}} = \text{AUROC}_{\text{VQC}, d} - \text{AUROC}_{2058}$):** `-0.1034`
+- **Classical Compression Drop ($\Delta_{\text{comp}} = \text{AUROC}_{2058} - \text{AUROC}_{d}$):** `+0.0578`
+- **Matched-Dimension Quantum Delta ($\Delta_{\text{quant}} = \text{AUROC}_{\text{VQC}, d} - \text{AUROC}_{\text{LR}, d}$):** `-0.2354`
+- **End-to-End Hybrid Delta ($\Delta_{\text{e2e}} = \text{AUROC}_{\text{VQC}, d} - \text{AUROC}_{2058}$):** `-0.2932`
 
 ## 3. Stage 6 Three-Tier Fidelity & ZNE Mitigation Ladder (`ibm_kingston_heron_r2_calibrated`)
 
@@ -36,6 +36,6 @@
 
 | Execution Tier | Test AUROC [95% CI] | F1 | MCC | $|\text{AUROC}_{\text{sim}} - \text{AUROC}_{\text{tier}}|$ | $\text{MAE}(\langle Z_0 \rangle)$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **1. Ideal Statevector (`1e-6` Qiskit Parity Verified)** | `0.841 [0.747, 0.920]` | 0.764 | 0.524 | `0.0000` | `0.00000` |
-| **2. Calibrated NISQ Hardware Noise (Unmitigated)** | `0.841 [0.751, 0.918]` | 0.773 | 0.546 | `0.0005` | `0.04367` |
-| **3. Mitigated (Unitary Folding ZNE + Readout Inversion)** | `0.838 [0.743, 0.917]` | 0.764 | 0.524 | `0.0031` | `0.01655` |
+| **1. Ideal Statevector (`1e-6` Qiskit Parity Verified)** | `0.668 [0.539, 0.772]` | 0.687 | 0.314 | `0.0000` | `0.00000` |
+| **2. Calibrated NISQ Hardware Noise (Unmitigated)** | `0.665 [0.538, 0.771]` | 0.687 | 0.314 | `0.0026` | `0.03457` |
+| **3. Mitigated (Unitary Folding ZNE + Readout Inversion)** | `0.665 [0.539, 0.773]` | 0.687 | 0.314 | `0.0034` | `0.01350` |
