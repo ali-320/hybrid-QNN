@@ -15,16 +15,10 @@ def test_foundational_repo_files_remain_intact() -> None:
         "README.md",
         "AGENTS.md",
         "CLAUDE.md",
-        "CONTRIBUTING.md",
-        "CITATION.cff",
         "docs/PROJECT_PLAN.md",
         "docs/PREREGISTRATION_AND_PROTOCOL.md",
         "docs/ARCHITECTURE_AND_INTERFACES.md",
         "docs/RESEARCH_COLLABORATION.md",
-        "paper/README.md",
-        "paper/STORYBOARD_AND_TABLES.md",
-        "paper/MANUSCRIPT_OUTLINE.md",
-        "paper/references.bib",
     ]
     for rel_path in required_files:
         path = REPO_ROOT / rel_path

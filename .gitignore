@@ -72,3 +72,6 @@ artifacts/runs/*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local Research Paper Drafts (hidden from GitHub)
+paper/

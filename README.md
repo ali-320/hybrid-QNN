@@ -123,9 +123,6 @@ flowchart TD
 ├── README.md                          # Project overview, motivation, architecture, quickstart & bibliography
 ├── AGENTS.md                          # Canonical instructions & guardrails for AI coding agents
 ├── CLAUDE.md                          # Claude Code entrypoint & slash-command reference
-├── CONTRIBUTING.md                    # Collaborative workflow, stage contracts, PR & Git rules
-├── CITATION.cff                       # Academic citation metadata for researchers
-├── Fundings.md                        # Grant opportunities & resource ceiling analysis
 ├── configs/
 │   └── experiment_default.toml        # Pre-registered seeds, targets, thresholds & sweep parameters
 ├── docs/
@@ -133,11 +130,6 @@ flowchart TD
 │   ├── PREREGISTRATION_AND_PROTOCOL.md # Pre-registered scientific protocol, metrics & ethics policy
 │   ├── ARCHITECTURE_AND_INTERFACES.md # Stage 1–6 data contracts, schemas & reproducibility manifest
 │   └── RESEARCH_COLLABORATION.md      # Brief for external researchers, advisors & grant reviewers
-├── paper/
-│   ├── README.md                      # Venue roadmap, manual writing workflow & reviewer checklist
-│   ├── STORYBOARD_AND_TABLES.md       # Exact specification for Tables I–III and Figures 1–5
-│   ├── MANUSCRIPT_OUTLINE.md          # Section-by-section IEEEtran outline & mathematical definitions
-│   └── references.bib                 # Verified BibTeX bibliography ready for Overleaf
 ├── src/hybrid_qnn/                    # Modular Python package aligned with pipeline stages
 │   ├── ingestion/                     # Stage 1: ChEMBL retrieval, deduplication & split assignment
 │   ├── featurization/                 # Stage 2: RDKit Morgan/ECFP4, descriptors & Lipinski/ADMET
@@ -209,12 +201,10 @@ pytest
 
 ## 9. Documentation Index & Licensing
 
-- **Research Paper & Publication Blueprint:** [`paper/README.md`](paper/README.md) · [`paper/STORYBOARD_AND_TABLES.md`](paper/STORYBOARD_AND_TABLES.md) · [`paper/MANUSCRIPT_OUTLINE.md`](paper/MANUSCRIPT_OUTLINE.md)
 - **Master Plan & Milestones:** [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md)
 - **Pre-Registered Scientific Protocol & Ethics:** [`docs/PREREGISTRATION_AND_PROTOCOL.md`](docs/PREREGISTRATION_AND_PROTOCOL.md)
 - **Stage Interfaces & Artifact Contracts:** [`docs/ARCHITECTURE_AND_INTERFACES.md`](docs/ARCHITECTURE_AND_INTERFACES.md)
 - **External Research Collaboration Brief:** [`docs/RESEARCH_COLLABORATION.md`](docs/RESEARCH_COLLABORATION.md)
-- **Funding & Grant Landscape:** [`Fundings.md`](Fundings.md)
-- **Collaboration & Git Guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · **Agent Guides:** [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md)
+- **Agent Guides:** [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md)
 
 **Data Licensing & Dual-Use Boundary:** Bioactivity data is sourced from [ChEMBL](https://www.ebi.ac.uk/chembl/) under **CC-BY-SA 4.0** attribution (no human/patient or animal-subject data). This pipeline performs passive binary bioactivity classification against public therapeutic targets; *de novo* toxin generation, toxicity optimization, and select-agent chemistry are strictly out of scope.
