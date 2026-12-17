@@ -1,0 +1,785 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{seecs_report}
+\usepackage[section]{placeins}
+
+\begin{document}
+
+\maketitlesheet[Version 1.2]
+  {Software Requirements Specification}
+  {FYDP-I Mid Defense}
+
+\setupheaders{Software Requirements Specification (SRS)}
+
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+
+% ============================================================================
+\section*{Revision History}
+\addcontentsline{toc}{section}{Revision History}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Document revision history for the Software Requirements Specification.}
+\label{tab:srs_rev}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.0cm} Y C{1.2cm}}
+\toprule
+\textbf{Name} & \textbf{Date} & \textbf{Reason For Changes} & \textbf{Version} \\
+\midrule
+Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 28 Oct 2026 & Initial requirements outline derived from approved Proposal Defense scope and pre-registered ChEMBL protocol. & 0.1 \\
+Abdul Hadi Asad, Muhammad Hassan Ali & 12 Nov 2026 & Added Stage 1--3 cheminformatics requirements (\texttt{FR-01}--\texttt{FR-08}), publication/scaffold group-splitting rules, and anti-leakage constraints. & 0.2 \\
+Faisal Iqbal, Muhammad Hassan Ali & 24 Nov 2026 & Expanded quantum encoding specification from 3 to 5 gate families (\texttt{FR-09}), added fidelity \texttt{QSVC} (\texttt{FR-11}), and dual-view controls (\texttt{FR-13}). & 0.3 \\
+Muhammad Hassan Ali, Faisal Iqbal & 04 Dec 2026 & Added Stage 6 PennyLane--Qiskit endianness parity gate (\texttt{FR-14}), IBM Heron Kraus noise rehearsal (\texttt{FR-15}), and quota guards (\texttt{FR-16}). & 1.0 \\
+Muhammad Hassan Ali, Abdul Hadi Asad & 12 Dec 2026 & Aligned document structure with NUST SEECS Annex-B SRS template: external interface tables (\texttt{EIR-01}--\texttt{EIR-10}), use cases (\texttt{UC-01}--\texttt{UC-13}), and business rules (\texttt{BR-01}--\texttt{BR-08}). & 1.1 \\
+Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 17 Dec 2026 & Final Mid-Defense review against BESE FYDP rubric: added Glossary, TBD tracking list, and complete bidirectional Requirements Traceability Matrix (Appendix~D). & 1.2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+% ============================================================================
+\section{Introduction}
+
+\subsection{Purpose}
+This Software Requirements Specification (SRS) defines the functional, external interface, non-functional, and scientific quality requirements for \emph{Quantum-Aided Drug Discovery} (Python package \texttt{hybrid\_qnn}, Release 1.0), developed as a Final Year Design Project at NUST--SEECS. It follows the structure mandated by the NUST--SEECS Annex-B FYP SRS Template and IEEE Std 29148-2018 \cite{ieee29148}, refining our approved FYDP Proposal \cite{proposal2026qadd}. This specification serves as the contractual baseline for system architecture, automated \texttt{pytest} verification, and empirical benchmarking across FYDP-I and FYDP-II.
+
+\subsection{Document Conventions}
+Sections and subsections are numbered decimally. The modal verb ``\textbf{shall}'' denotes a mandatory, testable software requirement. Every requirement, use case, interface, and rule carries a unique identifier formatted according to Table~\ref{tab:id_formats}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Requirement and artifact identifier conventions used across project deliverables.}
+\label{tab:id_formats}
+\begin{tabularx}{\textwidth}{L{1.8cm} L{4.2cm} Y}
+\toprule
+\textbf{ID Format} & \textbf{Artifact Category} & \textbf{Location \& Scope} \\
+\midrule
+\texttt{FR-nn} & Functional Requirement (\texttt{FR-01}--\texttt{FR-21}) & Section 4 (\texttt{4.X.3}), mapped to pipeline stages and error handling. \\
+\texttt{UC-nn} & Use Case Specification (\texttt{UC-01}--\texttt{UC-13}) & Section 3.1 diagram and Section 4 (\texttt{4.X.2}) structured tables. \\
+\texttt{EIR-nn} & External Interface Requirement (\texttt{EIR-01}--\texttt{EIR-10}) & Section 3 (CLI/3D UI, Heron QPU hardware, software APIs, HTTPS). \\
+\texttt{NFR-nn} & Non-Functional Requirement (\texttt{NFR-01}--\texttt{NFR-16}) & Sections 5 and 6 (performance, safety, security, quality, data, legal). \\
+\texttt{BR-nn} & Scientific \& Business Rule (\texttt{BR-01}--\texttt{BR-08}) & Section 5.5 (pre-registration, anti-leakage, and QPU quota policies). \\
+\texttt{TBD-nn} & Open / Deferred Decision (\texttt{TBD-01}--\texttt{TBD-05}) & Appendix B (tracked items scheduled for FYDP-II closure). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Priority Levels.} Requirements are prioritized using both IEEE three-tier ratings and MoSCoW tags: \textbf{High (Must Have)} denotes core pipeline capabilities and scientific validity guards without which benchmark claims are invalid; \textbf{Medium (Should Have)} denotes extended scaling sweeps and live hardware execution scheduled for FYDP-II; \textbf{Low (Could Have)} denotes optional diagnostic conveniences that do not affect core classification metrics.
+
+\subsection{Intended Audience and Reading Suggestions}
+This document is written for four reader groups:
+\begin{itemize}
+  \item \textbf{FYDP Evaluation Committee and Supervisors:} Start with Section~1.4 (Product Scope \& Release Plan), Appendix~C (Literature Review \& Gap Synthesis), Section~4 feature summaries, and Appendix~D (Requirements Traceability Matrix).
+  \item \textbf{Software \& Quantum Developers (Project Team):} Read Sections~3, 4, and 5 in full alongside the Software Design Specification (SDS) to maintain stage file contracts and endianness parity rules.
+  \item \textbf{QA \& Verification Engineers:} Use the verifiable acceptance criteria in Sections~4 and 5 together with Appendix~D to maintain the automated \texttt{pytest} suite documented in the Test Plan.
+  \item \textbf{External Cheminformatics \& QML Researchers:} Review Section~2.5 (Constraints), Section~5.5 (Scientific Rules), and Appendix~C to audit experimental fairness and reproduce results.
+\end{itemize}
+
+\subsection{Product Scope and Release Plan}
+Early-stage drug discovery must filter vast chemical libraries ($\sim 10^{60}$ drug-like molecules \cite{polishchuk2013estimation}) before committing to wet-lab synthesis, where bringing one approved drug to market takes 10--15 years, exceeds US\$2 billion, and faces $>90\%$ clinical attrition \cite{dimasi2016innovation,sun2022why90}. While classical machine learning over topological fingerprints is fast, whether gate-based quantum feature maps capture complementary bioactivity structure under realistic noise remains contested due to data leakage, asymmetric feature dimensions, and missing classical controls in recent literature \cite{dorsey2024antimalarial,pallavi2025qkdti,garg2026potency,bowles2024better}.
+
+\textbf{In Scope.} \texttt{hybrid\_qnn} is an end-to-end, reproducible Python 3.11 software framework that curates public ChEMBL bioactivity records \cite{zdrazil2024chembl} for two therapeutic targets---Epidermal Growth Factor Receptor (EGFR, \texttt{CHEMBL203}) and SARS-CoV-2 main protease ($\text{M}^{\text{pro}}$, \texttt{CHEMBL4523583})---enforces leakage-free publication and Bemis--Murcko scaffold splits, extracts 2048-bit RDKit Morgan/ECFP4 fingerprints and 10 physicochemical descriptors, applies train-only dimensionality reduction to $d \in [4, 30]$ features, and benchmarks five gate-based quantum encodings (\texttt{basis}, \texttt{angle}, \texttt{amplitude}, \texttt{iqp}, \texttt{reuploading}) across Variational Quantum Classifiers (\texttt{VQC}) and Fidelity Quantum Kernel SVMs (\texttt{QSVC}) against dual-view classical baselines ($2058$-D full vs.\ matched $d$-D), culminating in $10^{-6}$ PennyLane--Qiskit parity verification, calibrated IBM Heron Kraus noise rehearsal with Zero-Noise Extrapolation (ZNE), and quota-guarded IBM Quantum QPU execution.
+
+\textbf{Out of Scope.} Generative \emph{de novo} molecule synthesis, continuous $\text{pIC}_{50}$ regression, large-scale 3D protein--ligand molecular dynamics/docking, fault-tolerant quantum algorithms, and physical wet-lab assays are strictly excluded.
+
+\textbf{Release Plan.} Table~\ref{tab:release_plan} defines the incremental delivery across the Mid-Defense Minimum Viable Solution (MVS, December 2026) and the Final FYDP-II Release (April 2027).
+
+\begin{table}[H]
+\centering
+\small
+\caption{System feature priorities and phased release allocation (MVS vs.\ Final Release).}
+\label{tab:release_plan}
+\begin{tabularx}{\textwidth}{C{0.9cm} Y C{1.6cm} C{2.8cm}}
+\toprule
+\textbf{Sec.} & \textbf{System Feature} & \textbf{Priority} & \textbf{Target Release} \\
+\midrule
+4.1 & ChEMBL Data Ingestion, Curation \& Leakage-Safe Group Splitting & High (Must) & MVS (EGFR done; $\text{M}^{\text{pro}}$ Final) \\
+4.2 & Classical Cheminformatics Featurization \& Train-Only Reduction & High (Must) & MVS (Complete) \\
+4.3 & Multi-Encoding Quantum Classifiers (\texttt{VQC}, \texttt{QSVC}) \& Ablations & High (Must) & MVS ($d=8$ done; GPU sweeps Final) \\
+4.4 & Dual-View Classical Baseline Control Suite (LR, RF, XGBoost, ChemProp) & High (Must) & MVS (Tabular done; GNN Final) \\
+4.5 & Endianness Parity Gate, Heron Kraus/ZNE Rehearsal \& IBM QPU Runtime & High (Must) & MVS (Parity+ZNE+DryRun; Live QPU Final) \\
+4.6 & Stratified Bootstrap Evaluation, Deconvolution \& SHA-256 Provenance & High (Must) & MVS (Complete) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{References}
+All scientific articles, IEEE standards, software toolkits (RDKit, PennyLane \cite{bergholm2018pennylane}, Qiskit \cite{javadiabhari2024qiskit}), and IBM Quantum Open Plan documentation \cite{ibm2026openplan} cited across this SRS are listed in IEEE numbered format in the References section at the end of this document, with a comprehensive critical synthesis provided in Appendix~C.
+
+% ============================================================================
+\section{Overall Description}
+
+\subsection{Product Perspective}
+\texttt{hybrid\_qnn} is a self-contained, modular scientific benchmarking package driven by a declarative TOML configuration file (\texttt{configs/experiment\_default.toml}). Rather than relying on stateful Jupyter notebooks where preprocessing and evaluation cells easily cross-contaminate, the system is engineered as a six-stage Pipe-and-Filter architecture communicating via schema-validated disk artifacts (CSV, compressed \texttt{.npz}, and JSON manifests). It interfaces externally with the public EMBL-EBI ChEMBL REST API for bioactivity retrieval and with IBM Quantum Cloud via Qiskit Runtime (\texttt{EstimatorV2}) for superconducting hardware execution, while retaining full offline capability through local JSON caches and a deterministic 35-compound medicinal-chemistry test fixture.
+
+\subsection{Product Functions}
+At a high level, the software performs six coordinated functions:
+\begin{enumerate}
+  \item \textbf{Assay Curation \& Group Partitioning:} Fetches nanomolar \texttt{IC50}/\texttt{EC50} records, sanitizes SMILES, removes censored inequalities, aggregates replicates via two-tier median $\text{pIC}_{50}$, extracts Bemis--Murcko scaffolds, and locks zero-overlap publication or scaffold splits.
+  \item \textbf{Molecular Representation \& Train-Only Compression:} Computes 2048-bit Morgan/ECFP4 fingerprints, 10 continuous physicochemical descriptors, and Lipinski Rule-of-Five flags, then fits scalers and \texttt{descriptors\_plus\_pca} projections strictly on training rows to emit $[0, \pi]^d$ rotation angles and unit-$L_2$ amplitude vectors.
+  \item \textbf{Variational \& Kernel Quantum Modeling:} Compiles shared elementary gate tapes across five encoding families to train barren-plateau-aware \texttt{VQC} models (via exact $\pi/2$ parameter-shift gradients and Adam) and exact fidelity \texttt{QSVC} kernel classifiers, including entanglement-off causal ablations.
+  \item \textbf{Dual-View Classical Deconvolution:} Trains validation-tuned Logistic Regression, Random Forest, and XGBoost baselines (plus ChemProp in FYDP-II) on both full 2058-D features and matched $d$-D quantum inputs to separate compression loss ($\Delta_{\text{comp}}$) from matched quantum delta ($\Delta_{\text{quant}}$).
+  \item \textbf{Parity Verification, Noise Rehearsal \& Guarded QPU Dispatch:} Verifies PennyLane big-endian against Qiskit little-endian expectations within $10^{-6}$, evolves exact density matrices under calibrated IBM Heron Kraus noise with odd-factor gate-folding ZNE ($\lambda \in \{1,3,5\}$), and guards live QPU calls behind molecule-count and dry-run interlocks.
+  \item \textbf{Statistical Reporting \& Cryptographic Provenance:} Computes AUROC, F1, and MCC with 1,000-sample stratified 95\% bootstrap confidence intervals, sample-efficiency learning curves, publication vector plots, and a SHA-256 \texttt{run\_manifest.json}.
+\end{enumerate}
+
+\newpage
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.96\linewidth,height=0.84\textheight,keepaspectratio]{../uml/compiled_png/01_system_context_use_case.png}
+\caption{System context and UML 2.5 use case diagram of the \texttt{hybrid\_qnn} virtual screening benchmark (\texttt{UC-01} to \texttt{UC-13}).}
+\label{fig:srs_usecase}
+\end{figure}
+\end{landscape}
+
+\subsection{User Classes and Characteristics}
+Table~\ref{tab:users} characterizes the primary user classes interacting with \texttt{hybrid\_qnn}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{User classes, technical characteristics, and primary interactions.}
+\label{tab:users}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.2cm} Y L{3.0cm}}
+\toprule
+\textbf{User Class} & \textbf{Technical Skill} & \textbf{Primary Functions Used} & \textbf{Priority / Role} \\
+\midrule
+Cheminformatics \& QML Researchers (Primary) & High: Python, CLI, ML \& quantum circuits & Configure \texttt{experiment\_default.toml}, execute end-to-end benchmarks, run encoding/entanglement ablations, inspect frozen checkpoints. & Primary active operators (\texttt{UC-01}--\texttt{UC-12}). \\
+Scientific Evaluators \& FYDP Committee & High: SE, ML \& research methodology & Audit leakage invariance, verify 95\% bootstrap CIs, inspect \texttt{run\_manifest.json} provenance, view 3D interactive architecture. & Primary verification audience (\texttt{UC-03, 08, 10, 13}). \\
+R\&D / Funding Decision Makers & Moderate--High: quantitative R\&D metrics & Compare $\Delta_{\text{comp}}$, $\Delta_{\text{quant}}$, and simulator-to-hardware fidelity gaps before allocating quantum discovery budgets. & Secondary analytical consumers (\texttt{UC-11, 13}). \\
+CI / Automated Test Runner & Automated (\texttt{pytest}) & Execute 25 deterministic offline software and mathematical invariant tests on every code change. & Continuous quality gatekeeper. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Operating Environment}
+Table~\ref{tab:env} specifies the three-tier execution environment across local workstations, GPU nodes, and IBM Quantum hardware.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hardware and software operating environments.}
+\label{tab:env}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y}
+\toprule
+\textbf{Environment Tier} & \textbf{Platform \& Software Specification} \\
+\midrule
+Local Workstation (MVS Baseline) & x86\_64 CPU (Windows 10/11 or Ubuntu 22.04+), 16 GB RAM, $\ge 2$ GB free disk. Python 3.11.9 virtual environment (\texttt{.venv}) with \texttt{numpy} 2.4+, \texttt{pandas} 2.3+, \texttt{scipy} 1.17+, \texttt{scikit-learn} 1.8+, \texttt{rdkit} 2026.9+, \texttt{xgboost} 3.2+, \texttt{pennylane} 0.45+, \texttt{qiskit} 2.6+, \texttt{qiskit-aer} 0.18+, and \texttt{pytest} 9.1+. \\
+Accelerated GPU Node (FYDP-II Sweeps) & Linux container (Google Colab Pro NVIDIA T4/A100 or university DGX Spark) running PennyLane \texttt{lightning.gpu} / \texttt{lightning.kokkos} and PyTorch for $d \in \{12, 16, 20, 24, 30\}$ statevector sweeps and ChemProp D-MPNN training. \\
+Quantum Hardware Cloud (Stage 6) & IBM Quantum Platform (Open Plan) accessed over HTTPS/TLS 1.3 via \texttt{qiskit-ibm-runtime} 0.52+ (\texttt{EstimatorV2} batch primitive) targeting 156-qubit tunable-coupler IBM Heron processors (\texttt{ibm\_kingston}). \\
+Web Visualization Client & Any modern HTML5/WebGL browser (Chrome, Edge, Firefox, Safari) for viewing the hosted interactive 3D architecture diagram (\texttt{TechThree/architecture2.html}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Design and Implementation Constraints}
+\begin{itemize}
+  \item \textbf{NISQ Memory Ceiling (\texttt{CON-01}):} Exact complex128 statevector simulation scales as $2^n \times 16$ bytes ($n=30$ requires $16\text{ GB}$ RAM), bounding statevector experiments to $n \in [2, 30]$ qubits, while exact $2^n \times 2^n$ Kraus density-matrix rehearsal scales as $4^n$ and is bounded locally to $n \le 10$ qubits.
+  \item \textbf{IBM Open Plan QPU Quota (\texttt{CON-02}):} Free-tier hardware access provides strictly 10 QPU minutes per rolling 28-day window \cite{ibm2026openplan}; consequently, variational training loops on QPU are prohibited and only one frozen, parity-verified circuit ($\le 200$ test molecules) may be dispatched.
+  \item \textbf{Cross-Framework Endianness Asymmetry (\texttt{CON-03}):} PennyLane indexes statevectors in big-endian wire order ($|q_0 q_1 \dots q_{n-1}\rangle$) whereas Qiskit indexes in little-endian order ($|q_{n-1}\dots q_1 q_0\rangle$); direct gate export without bit-reversal corrupts multi-qubit observables.
+  \item \textbf{Strict Anti-Leakage Ordering (\texttt{CON-04}):} Group splitting must execute in Stage 1 prior to any dataset-wide statistics, and all Stage 3 transformers must fit exclusively on \texttt{train} indices.
+  \item \textbf{Zero Secret Persistence (\texttt{CON-05}):} \texttt{IBM\_QUANTUM\_TOKEN} must be injected exclusively via runtime environment variables and never written to source code, TOML configs, or JSON manifests.
+\end{itemize}
+
+\subsection{User Documentation}
+Table~\ref{tab:user_docs} lists the documentation artifacts delivered alongside the software repository.
+
+\begin{table}[H]
+\centering
+\small
+\caption{User and developer documentation deliverables.}
+\label{tab:user_docs}
+\begin{tabularx}{\textwidth}{L{3.9cm} L{2.6cm} Y L{1.6cm}}
+\toprule
+\textbf{Document / File} & \textbf{Target Audience} & \textbf{Scope \& Contents} & \textbf{Format} \\
+\midrule
+\path{coding/README.md} & All users \& evaluators & Quickstart virtual-env setup, CLI flags, architecture summary, and literature bibliography. & Markdown \\
+\path{docs/PREREGISTRATION_AND_PROTOCOL.md} & Researchers \& auditors & Pre-registered thresholds, curation rules, baseline policies, and ethical boundaries. & Markdown \\
+\path{docs/ARCHITECTURE_AND_INTERFACES.md} & Developers & Exact CSV/NPZ/JSON file schemas and stage-to-stage data contracts. & Markdown \\
+\path{TechThree/architecture2.html} & Committee \& demo viewers & Interactive browser-based 3D visual walkthrough of the six pipeline stages. & HTML5 / JS \\
+Mid-Defense Technical Suite & SEECS Committee & Formal SRS, SDS, Test Plan, and Baseline Verification Report. & PDF (\LaTeX) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Assumptions and Dependencies}
+Table~\ref{tab:assumptions} records external assumptions, third-party dependencies, and fallback behaviors if an assumption fails.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Project assumptions, external dependencies, and failure impact mitigations.}
+\label{tab:assumptions}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y Y}
+\toprule
+\textbf{Dependency / Item} & \textbf{Assumption} & \textbf{Impact \& Built-in Mitigation if Violated} \\
+\midrule
+ChEMBL REST API & EMBL-EBI endpoint remains reachable for initial target pulls. & Cached JSON in \texttt{data/raw/chembl203\_egfr.json} and 35-row \texttt{build\_offline\_egfr\_fixture()} keep offline runs 100\% operational. \\
+IBM Heron Fleet (\texttt{ibm\_kingston}) & Target backend remains available on IBM Open Plan in Semester 8. & Backend name is configurable via \texttt{experiment\_default.toml} / env var; any 127Q+ Eagle/Heron backend supports our 8-qubit linear circuit. \\
+Optional C++ Wheels & \texttt{rdkit}, \texttt{xgboost}, \texttt{pennylane}, and \texttt{qiskit} are installed in \texttt{.venv}. & Pure-Python deterministic fallbacks allow unit tests to run on minimal CI runners while logging active backends in \texttt{run\_manifest.json}. \\
+ChEMBL Assay Labels & Published nanomolar $\text{IC}_{50}$ values reflect true target binding affinity. & Censored inequalities (\texttt{>}, \texttt{<}) are purged and replicate noise is suppressed via two-tier median $\text{pIC}_{50}$ aggregation. \\
+GPU Access for Sweeps & Colab Pro or lab GPU is available for $d \in [16, 30]$ sweeps. & Core $d \in \{8, 12\}$ benchmarks run comfortably on a standard 16 GB CPU laptop. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{External Interface Requirements}
+
+\subsection{User Interfaces}
+The software exposes two user-facing interfaces (Table~\ref{tab:eir_ui}): a reproducible Command-Line Interface (CLI) for executing benchmarks and tests, and an interactive 3D web architecture viewer for visual inspection.
+
+\begin{table}[H]
+\centering
+\small
+\caption{User interface requirements (\texttt{EIR-01}--\texttt{EIR-03}).}
+\label{tab:eir_ui}
+\begin{tabularx}{\textwidth}{L{1.3cm} Y L{2.2cm}}
+\toprule
+\textbf{ID} & \textbf{Interface Requirement Specification} & \textbf{Traces To} \\
+\midrule
+\texttt{EIR-01} & \path{scripts/run_egfr_benchmark.py} shall provide a POSIX/Windows CLI accepting \texttt{-{}-offline-fixture}, \texttt{-{}-qubits <int>}, \texttt{-{}-epochs <int>}, and \texttt{-{}-seed <int>}, printing stage-by-stage progress banners and final artifact paths to \texttt{stdout}. & \texttt{FR-01}--\texttt{FR-17} \\
+\texttt{EIR-02} & Upon completion, the CLI shall emit human-readable Markdown summary tables (\texttt{egfr\_benchmark\_report.md}), machine-readable CSV metrics (\texttt{egfr\_benchmark\_results.csv}), and 220+ DPI diagnostic PNG/PDF figures in \texttt{artifacts/tables/}. & \texttt{FR-17} \\
+\texttt{EIR-03} & An interactive 3D pipeline visualization (\texttt{architecture2.html}) shall render the six classical--quantum stages and artifact flows in any WebGL-capable desktop browser without server installation. & SDS Sec.~6 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hardware Interfaces}
+Local execution requires standard x86\_64 CPU/RAM resources without custom hardware drivers. Quantum hardware interaction occurs remotely through IBM Quantum's cloud-managed cryogenic superconducting processors:
+\begin{itemize}
+  \item \textbf{\texttt{EIR-04} (IBM Heron QPU Interface):} The Stage 6 module (\path{hardware/qpu_runtime.py}) shall interface with 156-qubit heavy-hex IBM Heron processors (default \texttt{ibm\_kingston}) exclusively through Qiskit's Level-3 ISA transpiler (\path{generate_preset_pass_manager} at \texttt{optimization\_level=3}) and the \texttt{EstimatorV2} batch primitive, mapping logical wire $q_0$ readout onto the rightmost little-endian Pauli operator \texttt{"I"*(n-1) + "Z"}.
+\end{itemize}
+
+\subsection{Software Interfaces}
+Table~\ref{tab:eir_sw} specifies the internal file-contract interfaces and external scientific library APIs (pinned in \texttt{coding/.venv}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Software library and data store interfaces (\texttt{EIR-05}--\texttt{EIR-08}).}
+\label{tab:eir_sw}
+\begin{tabularx}{\textwidth}{L{1.2cm} L{2.8cm} Y L{2.7cm}}
+\toprule
+\textbf{ID} & \textbf{Component \& Version} & \textbf{Data Exchanged \& Purpose} & \textbf{Contract / API} \\
+\midrule
+\texttt{EIR-05} & RDKit (\texttt{2026.9.3}) & Parses SMILES into molecular graphs; outputs canonical SMILES, Murcko scaffolds, $(N,2048)$ \texttt{uint8} ECFP4 arrays, and $(N,10)$ \texttt{float32} descriptors. & \path{rdkit.Chem}, \path{rdFingerprintGenerator} \\
+\texttt{EIR-06} & scikit-learn (\texttt{1.9.1}) \& XGBoost (\texttt{3.2.0}) & Fits train-only \texttt{StandardScaler}, \texttt{PCA}, \texttt{MinMaxScaler}, and tuned \texttt{LogisticRegression}, \texttt{RandomForest}, \texttt{SVC}, and \texttt{XGBClassifier}. & Standard \texttt{fit()} / \path{predict_proba()} \\
+\texttt{EIR-07} & PennyLane (\texttt{0.45.1}) \& NumPy (\texttt{2.4.6}) & Executes big-endian statevector simulation of \texttt{GateOp} tapes, exact fidelity overlaps, and $\pi/2$ parameter-shift gradients. & \path{qml.QNode} (\path{default.qubit}) \\
+\texttt{EIR-08} & Qiskit (\texttt{2.6.3}), Aer (\texttt{0.18.4}) \& Runtime (\texttt{0.52.1}) & Reconstructs little-endian \texttt{QuantumCircuit} objects, verifies \texttt{Statevector} expectation parity, and dispatches ISA PUBs to \texttt{EstimatorV2}. & \path{QuantumCircuit}, \path{SparsePauliOp} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Communications Interfaces}
+\begin{itemize}
+  \item \textbf{\texttt{EIR-09} (ChEMBL HTTPS REST Protocol):} Stage 1 shall query \url{https://www.ebi.ac.uk/chembl/api/data/activity.json} via HTTPS GET (TLS 1.2+) with JSON pagination (\texttt{limit <= 500}), a 30-second socket timeout, and local JSON caching (\texttt{data/raw/}) so subsequent runs require zero network traffic.
+  \item \textbf{\texttt{EIR-10} (IBM Quantum Runtime TLS Channel):} Live Stage 6 submissions shall authenticate to \texttt{ibm\_quantum\_platform} over HTTPS/TLS 1.3 using an ephemeral bearer token read from \texttt{os.environ["IBM\_QUANTUM\_TOKEN"]}; credentials shall never be logged or serialized.
+\end{itemize}
+
+% ============================================================================
+\section{System Features}
+
+Each system feature below is organized per the SEECS Annex-B template into Description and Priority, Stimulus/Response Sequences with structured Use Case tables (matching Figure~\ref{fig:srs_usecase}), and verifiable Functional Requirements (\texttt{FR-01}--\texttt{FR-21}).
+
+% ----------------------------------------------------------------------------
+\subsection{ChEMBL Data Ingestion, Curation, and Leakage-Safe Splitting}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have). Retrieves raw target bioactivity records from ChEMBL (or offline cache/fixture), removes malformed structures and censored measurements, deduplicates replicate assays via two-tier median $\text{pIC}_{50}$, assigns binary labels and Bemis--Murcko scaffolds, and locks zero-leakage group splits (\texttt{doc\_id} or scaffold) prior to any modeling.
+
+\subsubsection{Stimulus/Response Sequences and Use Cases}
+\begin{table}[H]
+\centering
+\small
+\caption{Stimulus and response sequences for Feature 4.1 (Ingestion, Curation \& Splitting).}
+\label{tab:sr_41}
+\begin{tabularx}{\textwidth}{Y Y}
+\toprule
+\textbf{Stimulus (User / Pipeline Action)} & \textbf{Response (System Behavior)} \\
+\midrule
+Researcher invokes Stage 1 for \texttt{CHEMBL203} with a local cache present (or \texttt{-{}-offline-fixture}). & System loads raw JSON records deterministically from disk without external network delay. \\
+Raw records contain empty SMILES, non-nM units, or censored inequalities (e.g., \texttt{> 500 nM}). & System discards invalid/censored rows, converts valid nM values to $\text{pIC}_{50} = 9 - \log_{10}(\text{IC}_{50})$, and collapses duplicates by median. \\
+Researcher requests a 70/15/15 \texttt{document} or \texttt{scaffold} split with \texttt{seed=42}. & System packs intact publication/scaffold groups into train, val, and test, runs \texttt{audit\_split\_leakage()}, and writes split JSON. \\
+A corrupted split manifest contains a shared molecule or shared \texttt{doc\_id} across train and test. & \texttt{audit\_split\_leakage()} raises an immediate \texttt{AssertionError} and halts pipeline execution. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Use case specifications \texttt{UC-01} to \texttt{UC-03} (Stage 1 Ingestion \& Splitting).}
+\label{tab:uc_41}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y}
+\toprule
+\textbf{Field} & \textbf{Specification (\texttt{UC-01}: Fetch Cache $\cdot$ \texttt{UC-02}: Curate $\cdot$ \texttt{UC-03}: Group Split)} \\
+\midrule
+Primary Actor & Cheminformatics Researcher (Secondary: ChEMBL REST API, Scientific Evaluator). \\
+Preconditions & \texttt{configs/experiment\_default.toml} exists with valid ChEMBL target ID and $\text{pIC}_{50}$ threshold ($6.0$). \\
+Main Success Flow & 1.\ System loads cached JSON or queries ChEMBL REST API (\texttt{UC-01}). 2.\ System filters exact \texttt{=} nM \texttt{IC50}/\texttt{EC50} rows, canonicalizes SMILES via RDKit, and extracts Murcko scaffolds (\texttt{UC-02}). 3.\ System aggregates median $\text{pIC}_{50}$ per $(\text{molecule}, \text{assay})$ then per molecule, assigning binary label $\ge 6.0$. 4.\ System bin-packs intact \texttt{doc\_id} or scaffold groups into 70/15/15 splits, verifies zero overlap, and saves CSV + split JSON (\texttt{UC-03}). \\
+Exception Flows & E1: Zero valid records survive filtering $\rightarrow$ raises \texttt{ValueError}. E2: Group or molecule overlap detected $\rightarrow$ raises \texttt{AssertionError} before Stage 2 can start. \\
+Postconditions & Immutable \texttt{data/curated/<target>\_curated.csv} and \texttt{artifacts/splits/<target>\_*.json} exist on disk. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Functional requirements for Stage 1 (\texttt{FR-01}--\texttt{FR-04}, \texttt{FR-18}).}
+\label{tab:fr_41}
+\begin{tabularx}{\textwidth}{L{1.2cm} C{1.1cm} Y L{3.6cm}}
+\toprule
+\textbf{ID} & \textbf{Priority} & \textbf{Functional Requirement (\emph{The system shall...})} & \textbf{Verifiable Acceptance Criteria} \\
+\midrule
+\texttt{FR-01} & High (M) & Retrieve nanomolar \texttt{IC50} and \texttt{EC50} bioactivity records from ChEMBL for \texttt{CHEMBL203} (EGFR) and \texttt{CHEMBL4523583} ($\text{M}^{\text{pro}}$) with deterministic local JSON caching and an offline 35-row EGFR fixture. & Cache reload returns identical record count ($N=607$ curated EGFR); fixture runs offline in $<1\text{ s}$. \\
+\texttt{FR-02} & High (M) & Discard unparseable SMILES and censored inequalities (\texttt{>}, \texttt{<}), compute $\text{pIC}_{50} = 9 - \log_{10}(\text{IC}_{50}\text{ [nM]})$, and deduplicate via median $\text{pIC}_{50}$ first per $(\text{molecule}, \text{assay})$ pair and then per unique molecule. & Bad SMILES and \texttt{> 500 nM} rows dropped; duplicate \texttt{CHEMBL939} (33, 41 nM) collapses to $\text{pIC}_{50} \approx 7.432$. \\
+\texttt{FR-03} & High (M) & Assign binary bioactivity labels ($\texttt{label}=1$ iff $\text{pIC}_{50} \ge 6.0$, else $0$) and compute canonical Bemis--Murcko scaffold SMILES for every curated molecule. & 100\% of curated rows contain non-null canonical \& scaffold SMILES and binary labels $\in \{0,1\}$. \\
+\texttt{FR-04} & High (M) & Partition curated compounds into 70/15/15 \texttt{train}, \texttt{val}, and \texttt{test} sets grouped by publication (\texttt{doc\_id}) or scaffold, auditing zero molecule or group overlap before saving split manifests. & $\text{Train} \cap \text{Val} = \text{Train} \cap \text{Test} = \text{Val} \cap \text{Test} = \emptyset$ for both molecule IDs and group IDs. \\
+\texttt{FR-18} & High (M) & Halt execution with an explicit \texttt{ValueError} or \texttt{AssertionError} if fewer than 6 molecules survive curation, split ratios do not sum to $1.0$, or any group leaks across splits. & Injecting a shared \texttt{DOC\_101} record across splits deterministically raises \texttt{AssertionError}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Classical Cheminformatics Featurization and Train-Only Reduction}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have). Transforms curated SMILES strings into 2048-bit topological fingerprints plus 10 physicochemical descriptors, audits Lipinski drug-likeness, and fits dimensionality reduction ($2058 \rightarrow d \in [4,30]$) strictly on the training split to produce quantum-ready rotation angles and $L_2$-normalized amplitude vectors.
+
+\subsubsection{Stimulus/Response Sequences and Use Cases}
+\begin{table}[H]
+\centering
+\small
+\caption{Stimulus/response sequences and use cases \texttt{UC-04}--\texttt{UC-05} (Stages 2 \& 3).}
+\label{tab:uc_42}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y}
+\toprule
+\textbf{Field} & \textbf{Specification (\texttt{UC-04}: Molecular Featurization $\cdot$ \texttt{UC-05}: Train-Only Feature Reduction)} \\
+\midrule
+Primary Actor & Cheminformatics Researcher. \\
+Preconditions & Curated CSV and verified zero-leakage split manifest exist from Stage 1. \\
+Stimulus $\rightarrow$ Response & Researcher triggers Stages 2--3 for qubit budget $d=8$ $\rightarrow$ System computes $(N,2048)$ ECFP4 + $(N,10)$ descriptors via RDKit, fits \texttt{StandardScaler}, descriptor ranker, \texttt{PCA}, and \texttt{MinMaxScaler([0,pi])} strictly on \texttt{train} indices, transforms \texttt{val}/\texttt{test}, and writes compressed \texttt{.npz} bundles. \\
+Exception Flows & E1: Qubit count $d \notin [2, 30]$ $\rightarrow$ raises \texttt{ValueError} (NISQ memory guard). E2: Zero-norm vector encountered during $L_2$ normalization $\rightarrow$ mapped safely to uniform state $1/\sqrt{d}$ without NaN division. \\
+Postconditions & \texttt{<target>\_full\_features.npz} ($2058$-D) and \texttt{<target>\_d<k>\_seed<s>.npz} ($[0,\pi]^d$ and unit-$L_2$) saved with \texttt{fit\_split="train"} metadata. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Functional requirements for Stages 2 and 3 (\texttt{FR-05}--\texttt{FR-08}, \texttt{FR-19}).}
+\label{tab:fr_42}
+\begin{tabularx}{\textwidth}{L{1.2cm} C{1.1cm} Y L{3.6cm}}
+\toprule
+\textbf{ID} & \textbf{Priority} & \textbf{Functional Requirement (\emph{The system shall...})} & \textbf{Verifiable Acceptance Criteria} \\
+\midrule
+\texttt{FR-05} & High (M) & Compute 2048-bit Morgan/ECFP4 fingerprints ($r=2$), 10 continuous physicochemical descriptors (MW, LogP, TPSA, HBD, HBA, RotatableBonds, AromaticRings, HeavyAtoms, FractionCSP3, QED), and Lipinski Rule-of-Five flags ($\le 1$ violation). & Output shapes $(607, 2048)$ \texttt{uint8} and $(607, 10)$ \texttt{float32}; metadata logs active backend (\texttt{"rdkit"}). \\
+\texttt{FR-06} & High (M) & Fit all feature scalers, label-correlation descriptor rankers, tree rankers, and PCA projections strictly on \texttt{train} split rows, applying frozen transformations to \texttt{val} and \texttt{test}. & Perturbing all test features by $+10{,}000$ leaves \texttt{X\_train} and \texttt{X\_val} unchanged within $10^{-12}$. \\
+\texttt{FR-07} & High (M) & Emit reduced $d$-dimensional inputs ($d \in [4, 30]$) both scaled into $[0, \pi]$ for rotation/IQP gates and row-wise unit-$L_2$ normalized ($\|\hat{\mathbf{x}}\|_2 = 1$) for amplitude encoding. & All rotation inputs $\in [0, \pi]$; all amplitude rows satisfy $|\|\hat{\mathbf{x}}\|_2 - 1| \le 10^{-12}$. \\
+\texttt{FR-08} & High (M) & Mitigate severe class imbalance ($<10\%$ minority class) exclusively via deterministic inverse-frequency class weights without synthetic oversampling (SMOTE prohibited). & Train/val/test molecule counts and chemical identities remain 100\% unaltered. \\
+\texttt{FR-19} & High (M) & Reject qubit budgets outside $[2, 30]$ with a \texttt{ValueError} and map near-zero feature vectors ($\|\mathbf{x}\|_2 < 10^{-12}$) deterministically to the uniform state $[1/\sqrt{d}, \dots, 1/\sqrt{d}]$. & Zero NaN/Inf entries across all transformed arrays and edge-case unit tests. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Multi-Encoding Quantum Classifiers (\texttt{VQC}, \texttt{QSVC}) and Ablations}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have). Implements five gate-level quantum encoding families compiled onto a shared elementary gate tape to benchmark both variational circuits (\texttt{VQC}) and exact fidelity quantum kernels (\texttt{QSVC}), paired with entanglement-off causal ablations.
+
+\subsubsection{Stimulus/Response Sequences and Use Cases}
+\begin{table}[H]
+\centering
+\small
+\caption{Use case specifications \texttt{UC-06} to \texttt{UC-08} (Stages 4, 4a \& 4b Quantum Modeling).}
+\label{tab:uc_43}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y}
+\toprule
+\textbf{Field} & \textbf{Specification (\texttt{UC-06}: Train VQC $\cdot$ \texttt{UC-07}: Train QSVC $\cdot$ \texttt{UC-08}: Entanglement/Map Ablations)} \\
+\midrule
+Primary Actor & Cheminformatics / QML Researcher (Secondary: Scientific Evaluator). \\
+Preconditions & Reduced $d$-dimensional $[0,\pi]^d$ and unit-$L_2$ feature arrays exist from Stage 3. \\
+Main Success Flow & 1.\ System builds elementary \texttt{GateOp} tapes for \texttt{basis}, \texttt{angle}, \texttt{amplitude} ($\lceil \log_2 d \rceil$ qubits), \texttt{iqp}, and \texttt{reuploading}. 2.\ \texttt{VQC} initializes weights $\sim \mathcal{N}(0, 0.01^2)$, caches static encoded states, computes exact $\pi/2$ parameter-shift gradients, updates parameters via Adam, fits convex logistic readout $(s, b)$ on \texttt{train}, and exports the best validation checkpoint (\texttt{UC-06}). 3.\ \texttt{QSVC} computes exact fidelity Gram matrices $K_{ij} = |\langle \phi(x_i)|\phi(x_j)\rangle|^2$ and tunes SVM regularization $C \in \{0.1, 1.0, 10.0\}$ on \texttt{val} (\texttt{UC-07}). 4.\ System repeats \texttt{VQC} training with \texttt{entanglement="none"} (0 ansatz CNOTs) at fixed parameter count (\texttt{UC-08}). \\
+Exception Flows & E1: Unsupported encoding/entanglement name or unfitted checkpoint export $\rightarrow$ raises \texttt{ValueError} / \texttt{RuntimeError}. \\
+Postconditions & Frozen checkpoint \texttt{artifacts/checkpoints/frozen\_vqc\_<target>.json} and test probability predictions emitted. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Functional requirements for Stages 4, 4a, and 4b (\texttt{FR-09}--\texttt{FR-12}).}
+\label{tab:fr_43}
+\begin{tabularx}{\textwidth}{L{1.2cm} C{1.1cm} Y L{3.6cm}}
+\toprule
+\textbf{ID} & \textbf{Priority} & \textbf{Functional Requirement (\emph{The system shall...})} & \textbf{Verifiable Acceptance Criteria} \\
+\midrule
+\texttt{FR-09} & High (M) & Compile five gate-level feature encodings (\texttt{basis}, \texttt{angle}, \texttt{amplitude}, \texttt{iqp}, and \texttt{reuploading}) from an immutable tuple of elementary operations (\texttt{H, X, RX, RY, RZ, CNOT, STATE\_PREP}). & All 5 encodings produce normalized statevectors ($\|\psi\|_2 = 1$) and valid probabilities summing to $1.0$. \\
+\texttt{FR-10} & High (M) & Train a barren-plateau-aware \texttt{VQC} using near-identity initialization ($\sigma = 0.01$), exact $\pi/2$ parameter-shift gradients, mini-batch Adam optimization, and calibrated $\langle Z_0 \rangle$ logistic readout, serializing frozen JSON checkpoints. & Analytical shift gradients match central finite differences within $10^{-8}$; JSON reload reproduces $\langle Z_0 \rangle$ to $10^{-15}$. \\
+\texttt{FR-11} & High (M) & Train a validation-tuned Fidelity Quantum Kernel SVM (\texttt{QSVC}) over exact state-overlap Gram matrices $K_{ij} = |\langle \phi(\mathbf{x}_i)|\phi(\mathbf{x}_j)\rangle|^2$ without Nystr\"om landmark approximation. & Kernel matrix satisfies $K = K^\top$, $\text{diag}(K) = \mathbf{1}$, and minimum eigenvalue $\lambda_{\min} \ge -10^{-10}$ (PSD). \\
+\texttt{FR-12} & High (M) & Execute controlled entanglement-off ablations (\texttt{entanglement="none"}) that strip ansatz CNOT ladders while holding single-qubit rotation layers, parameter count, splits, and seeds fixed. & \texttt{count\_two\_qubit\_gates()} equals $0$ for non-entangled maps while \texttt{n\_parameters} remains identical ($34$ at $d=8, L=2$). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Dual-View Classical Baseline Control Suite}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have for tabular controls; Medium/FYDP-II for ChemProp GNN). Benchmarks tuned classical models across both the full 2058-D feature matrix and the exact $d$-D quantum input matrix on identical splits to isolate dimensionality-compression loss from quantum classifier capability.
+
+\subsubsection{Stimulus/Response Sequences, Use Case \texttt{UC-09}, and Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Use case \texttt{UC-09} and functional requirement \texttt{FR-13} (Stage 5 Classical Controls).}
+\label{tab:fr_44}
+\begin{tabularx}{\textwidth}{L{1.8cm} Y}
+\toprule
+\textbf{Item} & \textbf{Specification} \\
+\midrule
+\texttt{UC-09} Flow & Researcher runs \texttt{run\_classical\_control\_suite()} $\rightarrow$ System tunes Logistic Regression ($C \in \{0.01..10\}$), Random Forest (200 trees, depth $\in \{4, 8, \text{None}\}$), and XGBoost (150 trees, depth $\in \{3,5\}$) strictly on \texttt{val} AUROC across both \texttt{full\_ecfp4\_descriptors} ($2058$-D) and \texttt{reduced\_d<k>} ($d$-D), then evaluates locked \texttt{test} splits. \\
+\texttt{FR-13} [High (M)] & The system shall train and validation-tune Logistic Regression, Random Forest, and XGBoost on identical splits across both full ($2058$-D) and quantum-matched ($d$-D) feature views in the MVS, and expose a modular interface for ChemProp (\texttt{D-MPNN}) graph neural network integration in FYDP-II (\texttt{TBD-02}). \newline \emph{Acceptance:} All 6 tabular baseline tracks emit calibrated test probabilities, complexity counts, and exact compression deltas $\Delta_{\text{comp}} = \text{AUROC}_{\text{cls}}(2058) - \text{AUROC}_{\text{cls}}(d)$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Hardware Parity Gate, Heron Noise/ZNE Rehearsal, and IBM QPU Runtime}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have for Parity, ZNE Rehearsal \& Quota Wrapper; Medium/Should Have for live Semester 8 QPU job dispatch). Protects scientific validity and QPU quota when moving frozen circuits from big-endian PennyLane simulation to little-endian Qiskit and noisy superconducting processors.
+
+\subsubsection{Stimulus/Response Sequences and Use Cases}
+\begin{table}[H]
+\centering
+\small
+\caption{Use case specifications \texttt{UC-10} to \texttt{UC-12} (Stage 6 Parity, Noise/ZNE \& QPU Runtime).}
+\label{tab:uc_45}
+\begin{tabularx}{\textwidth}{L{2.8cm} Y}
+\toprule
+\textbf{Field} & \textbf{Specification (\texttt{UC-10}: Parity Gate $\cdot$ \texttt{UC-11}: Heron Kraus/ZNE $\cdot$ \texttt{UC-12}: Guarded QPU Run)} \\
+\midrule
+Primary Actor & QML / Hardware Researcher (Secondary: IBM Quantum Cloud, Scientific Evaluator). \\
+Preconditions & Frozen VQC checkpoint JSON saved on disk; $N_{\text{test}} \le 200$. \\
+Main Success Flow & 1.\ System rebuilds the frozen tape in Qiskit little-endian convention (transposing amplitude axes and placing $Z_0$ on Pauli slot $n-1$) and verifies $\max_i |\langle Z_0\rangle_{\text{PL}} - \langle Z_0\rangle_{\text{QK}}| \le 10^{-6}$ (\texttt{UC-10}). 2.\ System simulates calibrated IBM Heron $T_1/T_2$, depolarizing, readout ($1.2\%$), and 4096-shot noise across odd unitary-folding scales $\lambda \in \{1,3,5\}$, applies readout matrix inversion, and extrapolates to $\lambda \to 0$ (\texttt{UC-11}). 3.\ System runs \texttt{submit\_frozen\_circuit\_to\_ibm\_qpu()} in \texttt{dry\_run\_transpile\_only=True} mode during MVS (0 QPU seconds billed) or live \texttt{EstimatorV2} batch mode in FYDP-II Gate G2 (\texttt{UC-12}). \\
+Exception Flows & E1: Parity drift $> 10^{-6}$ $\rightarrow$ raises \texttt{ParityVerificationError}. E2: $>200$ molecules passed or \texttt{IBM\_QUANTUM\_TOKEN} missing in live mode $\rightarrow$ raises \texttt{ValueError} / \texttt{RuntimeError} prior to network session creation. \\
+Postconditions & Three-tier fidelity ladder table (Ideal, Raw Noisy, ZNE Mitigated) and QPU dry-run/execution JSON log written. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Functional requirements for Stage 6 (\texttt{FR-14}--\texttt{FR-16}, \texttt{FR-20}).}
+\label{tab:fr_45}
+\begin{tabularx}{\textwidth}{L{1.2cm} C{1.1cm} Y L{3.6cm}}
+\toprule
+\textbf{ID} & \textbf{Priority} & \textbf{Functional Requirement (\emph{The system shall...})} & \textbf{Verifiable Acceptance Criteria} \\
+\midrule
+\texttt{FR-14} & High (M) & Verify cross-framework statevector expectation parity ($\max_i |\Delta \langle Z_0 \rangle| \le 10^{-6}$) between PennyLane big-endian and Qiskit little-endian circuits across all 5 encodings before noise rehearsal or QPU submission. & Observed parity $\le 10^{-12}$ ($8.88 \times 10^{-16}$ on EGFR test set); injected drift $>10^{-6}$ raises \texttt{ParityVerificationError}. \\
+\texttt{FR-15} & High (M) & Rehearse frozen circuits ($n \le 10$) via exact Kraus density-matrix evolution under calibrated IBM Heron parameters ($T_1=240\,\mu\text{s}$, $T_2=160\,\mu\text{s}$, $e_{1\text{Q}}=2.5\times 10^{-4}$, $e_{2\text{Q}}=3.5\times 10^{-3}$, $e_{\text{RO}}=1.2\%$, 4096 shots), comparing unmitigated output against odd-factor unitary folding ZNE ($\lambda \in \{1,3,5\}$) + readout inversion. & Noiseless folding at $\lambda \in \{1,3,5\}$ matches $\lambda=1$ within $10^{-12}$; ZNE lowers noisy $\text{MAE}(\langle Z_0\rangle)$ on both Heron and Eagle profiles (60.9\% reduction on EGFR). \\
+\texttt{FR-16} & Med (S) & Provide a quota-guarded Qiskit Runtime \texttt{EstimatorV2} submission wrapper defaulting to \texttt{dry\_run\_transpile\_only=True}, enforcing $\le 200$ test molecules, Level-3 ISA transpilation, and \texttt{job\_id} logging for Phase 4 live execution on \texttt{ibm\_kingston}. & Dry-run prepares 88 Qiskit circuits with 0 QPU seconds billed; $>200$ molecules raises \texttt{ValueError}. \\
+\texttt{FR-20} & High (M) & Block live QPU execution with a descriptive \texttt{RuntimeError} if \texttt{IBM\_QUANTUM\_TOKEN} is unset or holds a placeholder value, and reject local density-matrix rehearsal if $n > 10$ qubits. & Missing token or $n=11$ Kraus call fails fast in $<0.1\text{ s}$ without memory exhaustion. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Statistical Evaluation, Deconvolution, and Reproducibility Provenance}
+
+\subsubsection{Description and Priority}
+\textbf{Priority:} High (Must Have). Quantifies classification accuracy with stratified bootstrap uncertainty, sample-efficiency curves, orthogonal compression/quantum deltas, and cryptographic run manifests.
+
+\subsubsection{Use Case \texttt{UC-13} and Functional Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Use case \texttt{UC-13} and functional requirements \texttt{FR-17}, \texttt{FR-21} (Evaluation \& Provenance).}
+\label{tab:fr_46}
+\begin{tabularx}{\textwidth}{L{1.8cm} Y}
+\toprule
+\textbf{Item} & \textbf{Specification} \\
+\midrule
+\texttt{UC-13} Flow & Pipeline or Evaluator invokes evaluation \& provenance modules $\rightarrow$ System computes AUROC, F1, and MCC with 1,000 stratified bootstrap resamples, evaluates $\{10\%, 25\%, 50\%, 100\%\}$ training-fraction curves, computes $\Delta_{\text{comp}}$ and $\Delta_{\text{quant}}$, and writes \texttt{run\_manifest.json}. \\
+\texttt{FR-17} [High (M)] & The system shall compute AUROC, F1-score, and Matthews Correlation Coefficient (MCC) with 1,000-sample stratified 95\% bootstrap confidence intervals, stratified learning curves at $\{10, 25, 50, 100\%\}$ of \texttt{train}, and a provenance manifest (\texttt{run\_manifest.json}) recording the Git commit SHA, \texttt{experiment\_default.toml} SHA-256 digest, Python/library versions, and summary deltas. \newline \emph{Acceptance:} CI bounds satisfy $\text{ci\_low} \le \text{value} \le \text{ci\_high}$; SHA-256 digest is 64 hex characters. \\
+\texttt{FR-21} [High (M)] & The system shall gracefully handle degenerate single-class bootstrap or tiny-subset draws without crashing, returning deterministic fallback bounds and zeroed MCC denominators when $2\text{TP}+\text{FP}+\text{FN}=0$. \newline \emph{Acceptance:} Edge-case metric calls complete with zero \texttt{ZeroDivisionError} exceptions. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Other Nonfunctional Requirements}
+
+\subsection{Performance Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Performance requirements (\texttt{NFR-01}--\texttt{NFR-03}).}
+\label{tab:nfr_perf}
+\begin{tabularx}{\textwidth}{L{1.3cm} Y L{2.8cm} C{1.1cm}}
+\toprule
+\textbf{ID} & \textbf{Requirement Specification} & \textbf{Justification} & \textbf{Priority} \\
+\midrule
+\texttt{NFR-01} & The automated 25-test \texttt{pytest} verification suite shall complete in under 60 seconds on a standard 16 GB CPU laptop (achieved: $22.8\text{ s}$). & Enables rapid pre-commit regression checks. & High \\
+\texttt{NFR-02} & Full Stage 1--6 MVS EGFR benchmark execution ($N=607, d=8$, 15 models + 3-tier Heron ZNE rehearsal) shall complete within 10 minutes on a 16 GB CPU laptop. & Supports live local reproduction without cluster queues. & High \\
+\texttt{NFR-03} & Frozen Stage 6 QPU execution ($\le 88$ test molecules, 4096 shots, $\lambda \in \{1, 3\}$) shall consume $\le 4$ QPU minutes per batch job. & Fits comfortably inside the 10-minute/28-day IBM Open Plan quota. & High \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Safety Requirements}
+As computational research software, safety encompasses memory-exhaustion prevention, quota protection, and biological dual-use boundaries (Table~\ref{tab:nfr_safety}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Computational and bio-ethical safety requirements (\texttt{NFR-04}--\texttt{NFR-06}).}
+\label{tab:nfr_safety}
+\begin{tabularx}{\textwidth}{L{1.3cm} Y L{2.8cm} C{1.1cm}}
+\toprule
+\textbf{ID} & \textbf{Requirement Specification} & \textbf{Justification} & \textbf{Priority} \\
+\midrule
+\texttt{NFR-04} & Statevector dimensions shall be hard-bounded to $n \in [2, 30]$ qubits and local density-matrix Kraus simulation to $n \le 10$ qubits ($1024 \times 1024$ complex128 matrix). & Prevents host OS out-of-memory crashes ($2^{31}$ complex128 $> 32\text{ GB}$). & High \\
+\texttt{NFR-05} & QPU dispatch functions shall default to \texttt{dry\_run\_transpile\_only=True} and enforce a hard ceiling of \texttt{max\_molecules\_guard=200}. & Prevents accidental depletion of monthly IBM QPU quota. & High \\
+\texttt{NFR-06} & The software shall perform strictly passive binary bioactivity classification on public therapeutic targets without any generative SMILES/toxin synthesis module. & Eliminates dual-use biochemical hazard risk. & High \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Security Requirements}
+\begin{table}[H]
+\centering
+\small
+\caption{Credential and artifact security requirements (\texttt{NFR-07}--\texttt{NFR-08}).}
+\label{tab:nfr_sec}
+\begin{tabularx}{\textwidth}{L{1.3cm} Y L{2.8cm} C{1.1cm}}
+\toprule
+\textbf{ID} & \textbf{Requirement Specification} & \textbf{Justification} & \textbf{Priority} \\
+\midrule
+\texttt{NFR-07} & \texttt{IBM\_QUANTUM\_TOKEN} shall be loaded strictly from environment variables (\texttt{.env} excluded via \texttt{.gitignore}); zero API keys shall appear in tracked files or manifests. & Prevents credential leakage in public GitHub commits. & High \\
+\texttt{NFR-08} & Every experiment config file shall be hashed with SHA-256 inside \texttt{run\_manifest.json}, and checkpoint serialization shall use plain JSON rather than \texttt{pickle}. & Prevents arbitrary code execution via untrusted pickle files and detects config tampering. & High \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Software Quality Attributes}
+\begin{table}[H]
+\centering
+\small
+\caption{Software and scientific quality attribute requirements (\texttt{NFR-09}--\texttt{NFR-13}).}
+\label{tab:nfr_qual}
+\begin{tabularx}{\textwidth}{L{1.3cm} L{2.3cm} Y C{1.1cm}}
+\toprule
+\textbf{ID} & \textbf{Attribute} & \textbf{Quantitative / Verifiable Specification} & \textbf{Priority} \\
+\midrule
+\texttt{NFR-09} & Scientific Integrity (Zero Leakage) & Perturbing all test-split descriptors by $+10{,}000$ and flipping all test ECFP4 bits prior to Stage 3 shall leave \texttt{X\_train} and \texttt{X\_val} invariant within $10^{-12}$. & High \\
+\texttt{NFR-10} & Reproducibility & Re-running any stage with identical \texttt{seed=42} and cached inputs on the same software stack shall reproduce deterministic point AUROC values within $10^{-12}$. & High \\
+\texttt{NFR-11} & Honest Reporting & 100\% of pre-registered classical baselines, quantum encodings, and entanglement-off ablations shall be reported with 95\% CIs regardless of whether classical or quantum wins. & High \\
+\texttt{NFR-12} & Maintainability \& Modularity & Each pipeline stage shall reside in an independent subpackage under \texttt{src/hybrid\_qnn/} with one-way dependencies and $\ge 80\%$ line coverage across core modules. & High \\
+\texttt{NFR-13} & Portability \& Resilience & Core unit tests shall pass on Windows and Linux even when optional C++ packages are absent by activating logged deterministic NumPy/scikit-learn fallbacks. & Medium \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Scientific and Business Rules}
+Table~\ref{tab:br} codifies the non-negotiable domain rules governing all experiments.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Pre-registered scientific and operational rules (\texttt{BR-01}--\texttt{BR-08}).}
+\label{tab:br}
+\begin{tabularx}{\textwidth}{L{1.2cm} L{2.6cm} Y}
+\toprule
+\textbf{ID} & \textbf{Scope} & \textbf{Rule Definition} \\
+\midrule
+\texttt{BR-01} & Split Precedence & Group split manifests (\texttt{doc\_id} or \texttt{scaffold}) must be locked on disk in Stage 1 before any feature scaling, correlation ranking, or PCA occurs (\texttt{FR-04, FR-06}). \\
+\texttt{BR-02} & Censored Assays & ChEMBL rows with inequality relations (\texttt{>}, \texttt{<}, \texttt{\textasciitilde}) must never be converted into exact $\text{pIC}_{50}$ values because values such as \texttt{> 500 nM} straddle the $1\,\mu\text{M}$ cutoff (\texttt{FR-02}). \\
+\texttt{BR-03} & No SMOTE Policy & Synthetic oversampling (SMOTE/ADASYN) in fingerprint space is prohibited because interpolated bit vectors do not correspond to chemically valid valence structures (\texttt{FR-08}). \\
+\texttt{BR-04} & Dual Classical Control & Every quantum result at dimension $d$ must be reported alongside classical baselines trained on both $d$ features and full $2058$-D features (\texttt{FR-13}). \\
+\texttt{BR-05} & Mandatory LR Control & Tuned Logistic Regression must be included in every benchmark run as a linear sanity baseline per Bowles et al.\ \cite{bowles2024better} and Sheoran et al.\ \cite{sheoran2025robust}. \\
+\texttt{BR-06} & Parity Before Noise & No circuit may enter Kraus noise rehearsal or QPU transpilation unless PennyLane-to-Qiskit expectation parity passes within $10^{-6}$ (\texttt{FR-14}). \\
+\texttt{BR-07} & Simulator-First QPU & Variational training and hyperparameter sweeps execute strictly on simulators; real IBM QPU hardware executes only frozen checkpoints (\texttt{FR-16, NFR-05}). \\
+\texttt{BR-08} & Outcome Neutrality & Negative or null quantum advantage ($\Delta_{\text{quant}} \le 0$) under rigorous controls is a valid scientific deliverable and must never be omitted or cherry-picked (\texttt{NFR-11}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Other Requirements}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Artifact storage, legal/licensing, and software reuse requirements (\texttt{NFR-14}--\texttt{NFR-16}).}
+\label{tab:nfr_other}
+\begin{tabularx}{\textwidth}{L{1.3cm} L{2.6cm} Y C{1.1cm}}
+\toprule
+\textbf{ID} & \textbf{Category} & \textbf{Requirement Specification} & \textbf{Priority} \\
+\midrule
+\texttt{NFR-14} & Data \& Artifact Storage & Stage artifacts shall use portable, open scientific formats (UTF-8 CSV, compressed \texttt{.npz}, indented JSON, and TOML) without requiring an external relational database server. & High \\
+\texttt{NFR-15} & Legal \& Licensing & Public ChEMBL bioactivity data shall carry CC-BY-SA 4.0 attribution \cite{zdrazil2024chembl}; all third-party Python dependencies (RDKit BSD, PennyLane/Qiskit Apache 2.0, scikit-learn BSD) shall remain permissive open-source; license and dual-use policies shall be documented in \texttt{README.md} and \path{docs/PREREGISTRATION_AND_PROTOCOL.md}. & High \\
+\texttt{NFR-16} & Reuse \& Extensibility & Adding a new ChEMBL protein target shall require only adding a \texttt{[targets.<name>]} block in \texttt{configs/experiment\_default.toml}, reusing 100\% of Stage 1--6 Python modules unchanged, and estimator classes (\texttt{VQC}, \texttt{QSVC}) shall follow \texttt{scikit-learn}'s \texttt{fit}/\texttt{predict\_proba} convention. & Medium \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\appendix
+
+% ============================================================================
+\section{Glossary}
+\begin{table}[H]
+\centering
+\small
+\caption{Glossary of cheminformatics, quantum computing, and benchmarking terms.}
+\label{tab:glossary}
+\begin{tabularx}{\textwidth}{L{3.3cm} Y}
+\toprule
+\textbf{Term / Acronym} & \textbf{Definition} \\
+\midrule
+AUROC & Area Under the Receiver Operating Characteristic Curve; threshold-independent ranking metric ($0.50 = \text{random}$, $1.00 = \text{perfect}$). \\
+Barren Plateau & Phenomenon where quantum circuit cost-function gradient variance vanishes exponentially with qubit count $n$ under deep random initialization \cite{mcclean2018barren}. \\
+Bemis--Murcko Scaffold & Core ring systems and linker atoms of a drug molecule after stripping terminal side chains \cite{bemis1996properties}; used to test structural generalization. \\
+ChEMBL & Open-access EMBL-EBI database of curated bioactive drug-like molecules and assay measurements (CC-BY-SA 4.0) \cite{zdrazil2024chembl}. \\
+$\Delta_{\text{comp}}$ / $\Delta_{\text{quant}}$ & Orthogonal deconvolution metrics separating classical dimensionality-compression loss ($\text{AUROC}_{\text{cls},2058} - \text{AUROC}_{\text{cls},d}$) from matched quantum delta ($\text{AUROC}_{\text{qml},d} - \text{AUROC}_{\text{cls},d}$). \\
+ECFP4 (Morgan) & Extended-Connectivity Fingerprint of diameter 4 (radius $r=2$), encoding circular atomic neighborhoods into a 2048-bit vector \cite{rogers2010ecfp}. \\
+Endianness (Qubit Order) & Convention mapping wire indices to statevector tensor axes: PennyLane uses big-endian ($|q_0 \dots q_{n-1}\rangle$); Qiskit uses little-endian ($|q_{n-1} \dots q_0\rangle$). \\
+IQP Encoding & Instantaneous Quantum Polynomial-time feature map applying Hadamard, $R_Z(x_j)$, and diagonal two-qubit $ZZ$ phase interactions $\exp(-i x_j x_{j+1} Z_j Z_{j+1}/2)$ \cite{havlicek2019supervised}. \\
+Kraus Operators & Set of matrices $\{K_m\}$ satisfying $\sum_m K_m^\dagger K_m = I$ modeling open-system quantum decoherence $\rho \mapsto \sum_m K_m \rho K_m^\dagger$ ($T_1$ damping, $T_2$ dephasing, depolarizing). \\
+MCC & Matthews Correlation Coefficient $\in [-1, +1]$; balanced binary classification metric resilient to class skew. \\
+MVS & Minimum Viable Solution demonstrated at the FYDP-I Mid Defense (all 6 stages operational offline/locally on curated EGFR data with 25 passing tests). \\
+Parameter-Shift Rule & Exact analytical quantum derivative $\partial_{\theta} \langle Z_0 \rangle = \frac{1}{2}[\langle Z_0 \rangle(\theta + \frac{\pi}{2}) - \langle Z_0 \rangle(\theta - \frac{\pi}{2})]$ for Pauli-rotation gates. \\
+$\text{pIC}_{50}$ & Negative base-10 logarithm of molar half-maximal inhibitory concentration: $\text{pIC}_{50} = 9 - \log_{10}(\text{IC}_{50}\text{ [nM]})$; $\text{pIC}_{50} \ge 6.0$ corresponds to $\text{IC}_{50} \le 1\,\mu\text{M}$. \\
+QSVC / VQC & Fidelity Quantum Kernel Support Vector Classifier ($K_{ij} = |\langle \phi(x_i)|\phi(x_j)\rangle|^2$) vs.\ trainable Variational Quantum Classifier. \\
+ZNE & Zero-Noise Extrapolation; error mitigation folding unitary gates $G \mapsto G(G^\dagger G)^k$ at odd noise factors $\lambda \in \{1,3,5\}$ and extrapolating observables to $\lambda = 0$ \cite{temme2017error,giurgica2020digital}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{To Be Determined (TBD) and Deferred FYDP-II Items}
+\begin{table}[H]
+\centering
+\small
+\caption{Tracked TBD decisions and FYDP-II scheduled closures.}
+\label{tab:tbd}
+\begin{tabularx}{\textwidth}{L{1.4cm} Y L{2.4cm} C{1.5cm}}
+\toprule
+\textbf{ID} & \textbf{Item \& Current Working Assumption} & \textbf{Reference} & \textbf{Status} \\
+\midrule
+\texttt{TBD-01} & Exact live IBM Heron backend queue selection at Phase 4 run time (default configured to \texttt{ibm\_kingston}; confirmed against Open Plan fleet before Gate G2). & \texttt{FR-16}, \texttt{EIR-04} & Open (Feb 2027) \\
+\texttt{TBD-02} & Integration of PyTorch \texttt{chemprop} D-MPNN wrapper into \texttt{baselines/classical.py} as fourth classical control alongside completed LR, RF, and XGBoost. & \texttt{FR-13} & Scheduled (Jan 2027) \\
+\texttt{TBD-03} & Full 428-molecule, 60-epoch GPU VQC training sweeps across $d \in \{8, 12, 16, 24\}$ on Colab Pro / DGX Spark (lifting the 96-molecule, 12-epoch local CPU runtime cap). & \texttt{FR-10}, \texttt{NFR-02} & Scheduled (Jan 2027) \\
+\texttt{TBD-04} & Empirical $\text{pIC}_{50}$ active-ratio audit upon first live extraction of SARS-CoV-2 $\text{M}^{\text{pro}}$ (\texttt{CHEMBL4523583}); pre-registered default is $\text{pIC}_{50} \ge 6.0$ with class weights if minority $<10\%$. & \texttt{FR-01}, \texttt{FR-08} & Open (Mar 2027) \\
+\texttt{TBD-05} & Choice of linear vs.\ quadratic Richardson ZNE fit on live QPU hardware shots (resolved empirically via validation variance; linear fit selected as MVS default for shot stability). & \texttt{FR-15} & Resolved in MVS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Literature Review and Research-to-Requirement Synthesis}
+
+\subsection{Classical Virtual Screening and Public Assay Pitfalls}
+Standard QSAR virtual screening converts SMILES strings into 2048-bit Morgan/ECFP4 fingerprints \cite{rogers2010ecfp} paired with physicochemical properties (MW, LogP, TPSA, QED) and Lipinski filters \cite{lipinski2001experimental,bickerton2012qed}, achieving high throughput with Logistic Regression, Random Forests, XGBoost \cite{chen2016xgboost}, and ChemProp GNNs \cite{heid2024chemprop}, whereas 3D structure/docking approaches such as AlphaFold 3 \cite{abramson2024alphafold3} incur much higher per-ligand compute cost. Crucially, public ChEMBL assays exhibit replicate noise and congeneric publication bias: medicinal chemistry papers test dozens of analogs sharing one Bemis--Murcko scaffold \cite{bemis1996properties}, causing random train/test splits to overestimate generalization via scaffold memorization.
+
+\subsection{Critical Audit of Molecular QML Studies (2023--2026)}
+Recent gate-based QML drug-discovery studies motivated our exact requirement controls:
+\begin{itemize}
+  \item \textbf{Bhatia et al.\ (2023) \cite{bhatia2023admetox}, Li et al.\ (2024) \cite{li2024hybrid}, and Vakili et al.\ (2025) \cite{vakili2025kras}:} Demonstrated early hybrid classical--quantum workflows and small-subset IBM Guadalupe kernel runs on ADME-Tox/KRAS tasks, confirming that near-term quantum layers are viable only downstream of classical pre-filtering, but relied on random splits without error mitigation.
+  \item \textbf{Dorsey et al.\ (2024) \cite{dorsey2024antimalarial}:} Compressed 1024-bit fingerprints into 28 binary autoencoder latents for ChEMBL antimalarial VQC classification. VQC scored $0.50$ accuracy (random chance) while classical SVM fell from $0.84$ to $0.63$ AUROC after compression---proving that aggressive compression destroys chemical signal before quantum circuits run (\emph{motivating \texttt{FR-06, FR-13, BR-04}}).
+  \item \textbf{Pallavi, Altalbe \& Kumar (QKDTI, 2025) \cite{pallavi2025qkdti}:} Reported $99.99\%$ accuracy using an 8-qubit PCA quantum kernel regressor on KIBA, but fitted Z-score scaling and PCA on the entire dataset prior to random splitting (data leakage), used 50 Nystr\"om landmarks, and reported relative-error accuracy on a low-variance target where AUROC was $0.81$ (\emph{motivating \texttt{FR-04, FR-06, FR-11, NFR-09}}).
+  \item \textbf{Garg \& Garg (2026) \cite{garg2026potency}:} Evaluated QSVM and VQC across ten ChEMBL targets under scaffold splits (mean VQC AUROC $0.520$), but compared 40--75 classical features against 6--10 quantum PCA components, explicitly noting feature-dimension asymmetry and calling for amplitude encoding and hardware noise tests (\emph{motivating \texttt{FR-09, FR-13}}).
+  \item \textbf{Giraldo et al.\ (2025--2026) \cite{giraldo2025q2sar,giraldo2026dyrk1a}:} Extracted 213 single-qubit expectations on \texttt{ibm\_boston} for 354 DYRK1A ligands into an RBF-SVM, observing a $0.064$ AUROC hardware drop without ZNE mitigation or entanglement-off ablations (\emph{motivating \texttt{FR-12, FR-15}}).
+  \item \textbf{Benchmarking \& Trainability Standards:} Bowles, Ahmed \& Schuld \cite{bowles2024better} and Sheoran et al.\ \cite{sheoran2025robust} showed across 160 benchmarks that tuned classical baselines (especially Logistic Regression) routinely beat unablated QML models and that removing entanglement often leaves scores unchanged. Near-identity initialization avoids barren plateaus \cite{mcclean2018barren} across expressive IQP \cite{havlicek2019supervised} and re-uploading maps \cite{perezsalinas2020reuploading,schuld2021effect,jha2026comparative}, while digital gate-folding ZNE mitigates NISQ gate errors \cite{temme2017error,giurgica2020digital}.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comparison of prior QML drug-discovery studies and traceability to \texttt{hybrid\_qnn} SRS requirements.}
+\label{tab:lit_gap}
+\begin{tabularx}{\textwidth}{L{2.7cm} L{2.1cm} L{2.1cm} L{2.2cm} Y L{2.0cm}}
+\toprule
+\textbf{Study} & \textbf{Dataset} & \textbf{Split Hygiene} & \textbf{Dim.\ Control} & \textbf{Hardware \& Ablations} & \textbf{SRS Derived} \\
+\midrule
+Bhatia et al.\ \cite{bhatia2023admetox} & ADME-Tox & Random & PCA only & IBM QPU, no ZNE & \texttt{FR-01, FR-15} \\
+Dorsey et al.\ \cite{dorsey2024antimalarial} & ChEMBL malaria & Random & 0.21 drop seen & Simulator only & \texttt{FR-13, BR-04} \\
+Bowles et al.\ \cite{bowles2024better} & 160 benchmarks & Random & Classical suite & Simulator + CNOT-off & \texttt{FR-12, BR-05} \\
+QKDTI \cite{pallavi2025qkdti} & DAVIS / KIBA & Pre-split PCA & None (8q) & Simulator, 50 landmarks & \texttt{FR-06, FR-11} \\
+Garg \& Garg \cite{garg2026potency} & 10 ChEMBL sets & Scaffold & Asymmetric & Simulator only & \texttt{FR-04, FR-09} \\
+Giraldo et al.\ \cite{giraldo2026dyrk1a} & DYRK1A kinase & Stratified rand. & 1080 vs.\ 213D & \texttt{ibm\_boston}, no ZNE & \texttt{FR-14, FR-15} \\
+\textbf{Our System} & \textbf{EGFR \& $\text{M}^{\text{pro}}$} & \textbf{Doc \& Scaffold} & \textbf{2058-D \& $d$-D} & \textbf{5 Maps + Parity + Heron ZNE} & \textbf{\texttt{FR-01}--\texttt{FR-21}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Requirements Traceability Matrix}
+
+Table~\ref{tab:rtm} establishes full bidirectional traceability from every Functional and Non-Functional Requirement to Proposal Objectives (\texttt{O1}--\texttt{O6}), Use Cases (\texttt{UC-01}--\texttt{UC-13}), SDS Architecture Modules, and automated \texttt{pytest} Test Cases (\texttt{TC-01}--\texttt{TC-25}, plus FYDP-II \texttt{TC-26}--\texttt{TC-29}).
+
+{\footnotesize
+\begin{longtable}{L{1.35cm} C{0.85cm} L{1.35cm} L{4.2cm} L{2.7cm} L{1.95cm}}
+\caption{Bidirectional Requirements Traceability Matrix across SRS, SDS, Codebase, and Test Plan.} \label{tab:rtm} \\
+\toprule
+\textbf{Req.\ ID} & \textbf{Obj.} & \textbf{Use Case} & \textbf{SDS Module (\texttt{src/hybrid\_qnn/})} & \textbf{Test Case IDs} & \textbf{MVS Status} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Req.\ ID} & \textbf{Obj.} & \textbf{Use Case} & \textbf{SDS Module (\texttt{src/hybrid\_qnn/})} & \textbf{Test Case IDs} & \textbf{MVS Status} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{FR-01} & O1 & \texttt{UC-01} & \path{ingestion/chembl_client.py} & \texttt{TC-02, 03, 29} & Implemented \\
+\texttt{FR-02} & O1 & \texttt{UC-02} & \path{ingestion/curation.py} & \texttt{TC-03} & Implemented \\
+\texttt{FR-03} & O1 & \texttt{UC-02} & \path{ingestion/curation.py} & \texttt{TC-03, TC-05} & Implemented \\
+\texttt{FR-04} & O1 & \texttt{UC-03} & \path{ingestion/splits.py} & \texttt{TC-04, TC-05} & Implemented \\
+\texttt{FR-05} & O1 & \texttt{UC-04} & \path{featurization/molecular.py} & \texttt{TC-07, 09, 26} & Implemented \\
+\texttt{FR-06} & O1 & \texttt{UC-05} & \path{selection/reducer.py} & \texttt{TC-07} & Implemented \\
+\texttt{FR-07} & O1 & \texttt{UC-05} & \path{selection/reducer.py} & \texttt{TC-07, TC-12} & Implemented \\
+\texttt{FR-08} & O1 & \texttt{UC-05} & \path{selection/reducer.py} & \texttt{TC-02, TC-09} & Implemented \\
+\texttt{FR-09} & O2, O5 & \texttt{UC-06} & \path{quantum/circuits.py} & \texttt{TC-10..14, 18..22} & Implemented \\
+\texttt{FR-10} & O2 & \texttt{UC-06} & \path{quantum/vqc.py} & \texttt{TC-10..16} & Implemented \\
+\texttt{FR-11} & O2 & \texttt{UC-07} & \path{quantum/qsvc.py} & \texttt{TC-17} & Implemented \\
+\texttt{FR-12} & O5 & \texttt{UC-08} & \path{quantum/circuits.py}, \path{vqc.py} & \texttt{TC-16} & Implemented \\
+\texttt{FR-13} & O2 & \texttt{UC-09} & \path{baselines/classical.py} & \texttt{TC-02, 09, 26} & Tabular Done \\
+\texttt{FR-14} & O4 & \texttt{UC-10} & \path{hardware/parity_and_noise.py} & \texttt{TC-18..23} & Implemented \\
+\texttt{FR-15} & O4 & \texttt{UC-11} & \path{hardware/parity_and_noise.py} & \texttt{TC-24, TC-25} & Implemented \\
+\texttt{FR-16} & O4 & \texttt{UC-12} & \path{hardware/qpu_runtime.py} & \texttt{TC-27, TC-28} & Guard Ready \\
+\texttt{FR-17} & O3, O6 & \texttt{UC-13} & \path{evaluation/}, \path{reproducibility/} & \texttt{TC-01, 08, 09} & Implemented \\
+\texttt{FR-18} & O1 & \texttt{UC-03} & \path{ingestion/splits.py} & \texttt{TC-06} & Implemented \\
+\texttt{FR-19} & O1 & \texttt{UC-05} & \path{selection/reducer.py} & \texttt{TC-02, TC-07} & Implemented \\
+\texttt{FR-20} & O4 & \texttt{UC-12} & \path{hardware/qpu_runtime.py} & \texttt{TC-23, TC-27} & Implemented \\
+\texttt{FR-21} & O6 & \texttt{UC-13} & \path{evaluation/metrics.py} & \texttt{TC-08} & Implemented \\
+\texttt{NFR-01..03} & O6 & \texttt{UC-12,13} & All packages \& CLI runner & \texttt{TC-01..25, 27} & Verified (22.8s) \\
+\texttt{NFR-04..06} & O4, O6 & \texttt{UC-11,12} & \path{configs/}, \path{hardware/} & \texttt{TC-02, 25, 27} & Verified \\
+\texttt{NFR-07..08} & O6 & \texttt{UC-12,13} & \path{hardware/}, \path{reproducibility/} & \texttt{TC-02, 09, 16} & Verified \\
+\texttt{NFR-09..13} & O1, O6 & \texttt{UC-05,13} & \path{selection/}, \path{evaluation/}, \path{tests/} & \texttt{TC-01, 07, 09} & Verified \\
+\texttt{NFR-14..16} & O6 & \texttt{UC-01..13} & \path{configs/}, \path{README.md}, \path{src/} & \texttt{TC-01, 02, 29} & Verified \\
+\end{longtable}
+}
+
+\FloatBarrier
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,77 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam activityBorderColor #3B5998
+skinparam activityBackgroundColor #F7FAFC
+skinparam activityDiamondBorderColor #B87333
+skinparam activityDiamondBackgroundColor #FFF5EA
+skinparam arrowColor #222222
+
+title UML Activity Diagram: End-to-End Hybrid Screening Pipeline\nFrom ChEMBL Ingestion to Dual-Track Benchmark & Bootstrap Provenance
+
+start
+
+:Load TOML Configuration\n(configs/experiment_default.toml);
+:Compute SHA-256 Hash of Config;
+
+partition "Stage 1: Ingestion & Curation" {
+  :Query ChEMBL REST API for target (CHEMBL203 / CHEMBL4523583);
+  :Cache raw records locally in data/raw/;
+  :Sanitize SMILES & filter unparseable molecules;
+  :Drop censored measurements (> or <) outside dynamic range;
+  :Convert IC50 (nM) to pIC50 = 9 - log10(IC50);
+  :Two-tier deduplication by median pIC50 per assay & molecule;
+  :Assign binary bioactivity label (active if pIC50 >= 6.0);
+  :Extract Bemis-Murcko scaffolds & record doc_id;
+  :Save curated dataset to data/curated/<target>_curated.csv;
+}
+
+partition "Stage 1B: Leakage-Safe Group Splitting" {
+  :Group molecules by publication doc_id (or scaffold);
+  :Sort groups by size descending with seeded tie-breaking;
+  :Greedy bin-packing into 70% Train, 15% Val, 15% Test;
+  if (audit_split_leakage: any shared molecule or doc_id?) then (yes - LEAK DETECTED)
+    :Raise AssertionError & ABORT;
+    stop
+  else (no - ZERO LEAKAGE)
+    :Save split manifest to artifacts/splits/;
+  endif
+}
+
+partition "Stages 2 & 3: Featurization & Train-Only Reduction" {
+  :Generate 2048-bit Morgan/ECFP4 fingerprints (r=2);
+  :Compute 10 continuous physicochemical descriptors;
+  :Compute Lipinski Rule-of-Five compliance flags;
+  :Save full representations to data/features/<target>_full_features.npz;
+  :Fit StandardScaler & PCA exclusively on TRAIN rows;
+  :Transform Val and Test splits using fitted TRAIN parameters;
+  :Scale continuous inputs to [0, pi] (rotation maps) & unit-L2 (amplitude map);
+  :Save matched representations to data/features/<target>_d<k>_seed<s>.npz;
+}
+
+fork
+  :Track A: Full Classical Control\n- Train LR, RF, XGBoost on full 2058-D features\n- Tune on Validation split\n- Evaluate Test AUROC, F1, MCC;
+fork again
+  :Track B: Matched Classical Control\n- Train LR, RF, XGBoost on matched d-D features\n- Tune on Validation split\n- Evaluate Test AUROC, F1, MCC;
+fork again
+  :Track C: Quantum Classifiers\n- Construct quantum feature map tape (5 encodings)\n- VQC: Analytic parameter-shift gradients & Adam\n- QSVC: Exact fidelity Gram matrix\n- Evaluate Test AUROC, F1, MCC;
+end fork
+
+partition "Stage 6 & Evaluation: Benchmarking & Provenance" {
+  :Run 1,000-sample Stratified Bootstrap Resampling;
+  :Compute 95% Confidence Intervals for all models;
+  :Compute Compression Drop: Delta_comp = AUROC_cls(2058) - AUROC_cls(d);
+  :Compute Quantum Advantage Delta: Delta_quant = AUROC_qml(d) - AUROC_cls(d);
+  :Verify PennyLane-Qiskit Parity on frozen checkpoint (|Delta| <= 1e-6);
+  :Rehearse IBM Heron Kraus Noise & Gate-Folding ZNE;
+  :Export artifacts/tables/run_manifest.json (SHA-256, Git SHA, timings);
+  :Generate publication-quality vector benchmark plots;
+}
+
+stop
+
+@enduml

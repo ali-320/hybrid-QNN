@@ -1,0 +1,128 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam classBorderColor #1F3A60
+skinparam classBackgroundColor #FAFCFF
+skinparam classHeaderBackgroundColor #EBF2FA
+skinparam arrowColor #333333
+skinparam nodesep 30
+skinparam ranksep 35
+
+title UML 2.5 Class Diagram: hybrid_qnn Core Classes and Module Interfaces
+
+package "hybrid_qnn.quantum" {
+  class GateOp <<dataclass, frozen>> {
+    +name: str
+    +wires: tuple[int, ...]
+    +param: float | tuple[float, ...] | None
+  }
+
+  class VariationalQuantumClassifier {
+    +encoding: str
+    +n_layers: int
+    +entanglement: str
+    +learning_rate: float
+    +max_epochs: int
+    +batch_size: int
+    +init_std: float = 0.01
+    +weights_: ndarray
+    +scale_: float
+    +bias_: float
+    +loss_history_: list[float]
+    +n_parameters: int
+    +expectation_z0(x: ndarray): float
+    +parameter_shift_gradients(x: ndarray): tuple[float, ndarray]
+    +fit(X_train: ndarray, y_train: ndarray, class_weights: dict): self
+    +predict_proba(X: ndarray): ndarray
+    +predict(X: ndarray, threshold: float): ndarray
+    +circuit_metadata(sample_x: ndarray): dict
+    +save_frozen_checkpoint(path: Path): Path
+    +{static} from_frozen_checkpoint(path: Path): VariationalQuantumClassifier
+  }
+
+  class QuantumKernelClassifier {
+    +encoding: str
+    +c_grid: tuple[float, ...]
+    +best_c_: float
+    +val_auroc_: float
+    +svc_: sklearn.svm.SVC
+    +fit(X_train: ndarray, y_train: ndarray, X_val: ndarray, y_val: ndarray): self
+    +predict_proba(X: ndarray): ndarray
+    +metadata(): dict
+  }
+
+  class "circuits (module)" as CircuitsMod <<module>> {
+    +build_encoding_ops(encoding: str, x: ndarray, n_qubits: int): list[GateOp]
+    +build_vqc_tape(encoding, x, weights, n_qubits, n_layers, entanglement): list[GateOp]
+    +simulate_statevector(tape: Sequence[GateOp], n_qubits: int): ndarray
+    +evaluate_tape_expectation_z0(tape: Sequence[GateOp], n_qubits: int): float
+  }
+}
+
+package "hybrid_qnn.hardware" {
+  class NoiseCalibrationProfile <<dataclass, frozen>> {
+    +backend_name: str = "ibm_kingston_heron_r2_calibrated"
+    +t1_us: float = 240.0
+    +t2_us: float = 160.0
+    +gate_time_1q_ns: float = 32.0
+    +gate_time_2q_ns: float = 68.0
+    +error_1q: float = 2.5e-4
+    +error_2q: float = 3.5e-3
+    +readout_error: float = 1.2e-2
+  }
+
+  class ParityVerificationError <<Exception>> {
+  }
+
+  class "parity_and_noise (module)" as ParityMod <<module>> {
+    +build_qiskit_circuit_from_tape(tape: Sequence[GateOp], n_qubits: int): QuantumCircuit
+    +verify_pennylane_qiskit_parity(checkpoint, X_check: ndarray, atol: float): dict
+    +fold_tape_for_zne(tape: Sequence[GateOp], scale_factor: int): list[GateOp]
+    +simulate_noisy_expectation_z0(tape, n_qubits, profile, shots): float
+    +richardson_extrapolate_zero_noise(scales, expectations, method): float
+    +run_three_tier_fidelity_rehearsal(vqc, X_test, y_test, profile): dict
+  }
+
+  class "qpu_runtime (module)" as QpuMod <<module>> {
+    +submit_frozen_circuit_to_ibm_qpu(checkpoint_path, X_test_subset, dry_run_transpile_only): dict
+  }
+}
+
+package "Classical & Evaluation Layer" {
+  class "ingestion & featurization" as PrepMod <<modules>> {
+    +fetch_chembl_activities(target_chembl_id, cache_path): list[dict]
+    +curate_bioactivity_records(raw_records, active_pIC50_threshold): DataFrame
+    +create_grouped_splits(curated_df, split_strategy, seed): dict
+    +audit_split_leakage(curated_df, split_manifest): void
+    +featurize_curated_molecules(curated_df, morgan_radius, morgan_nbits): dict
+    +build_split_feature_views(feature_bundle, split_manifest, n_qubits): dict
+  }
+
+  class "baselines, evaluation & manifest" as EvalMod <<modules>> {
+    +run_classical_control_suite(feature_views, models, n_bootstrap): dict
+    +compute_metrics_with_bootstrap_ci(y_true, y_prob, n_resamples): dict
+    +decompose_compression_and_quantum_effects(full_auc, red_auc, vqc_auc): dict
+    +write_run_manifest(output_path, stage, seed, metrics_summary): dict
+  }
+}
+
+CircuitsMod "1" *-- "*" GateOp : emits
+VariationalQuantumClassifier --> CircuitsMod : builds & simulates tapes
+QuantumKernelClassifier --> CircuitsMod : computes state overlaps
+ParityMod --> GateOp : translates & folds
+ParityMod --> NoiseCalibrationProfile : parameterized by
+ParityMod ..> ParityVerificationError : raises on drift > 1e-6
+QpuMod --> VariationalQuantumClassifier : loads frozen JSON
+QpuMod --> ParityMod : enforces parity gate
+VariationalQuantumClassifier <.. PrepMod : feeds reduced d-D views
+QuantumKernelClassifier <.. PrepMod : feeds reduced d-D views
+EvalMod <.. VariationalQuantumClassifier : evaluates probabilities
+EvalMod <.. PrepMod : evaluates 2058-D & d-D
+
+@enduml

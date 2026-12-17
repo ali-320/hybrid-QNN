@@ -1,0 +1,44 @@
+@startgantt
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 11
+
+title FYDP Project Execution Timeline and Milestone Roadmap\nQuantum-Aided Drug Discovery (hybrid_qnn)
+
+Project starts 2026-10-01
+
+-- Phase 1: Proposal & Specification (FYDP-I) --
+[Literature Review & Paper Corpus] starts 2026-10-01 and ends 2026-10-15
+[Proposal Defense & 3D Interactive Architecture] starts 2026-10-10 and ends 2026-10-25
+[Gate G1: Proposal Defense] happens 2026-10-25
+
+-- Phase 2: Ingestion, Anti-Leakage & Featurization (FYDP-I) --
+[ChEMBL REST Client & Curation Engine] starts 2026-10-26 and ends 2026-11-08
+[Document & Scaffold Group Splitting] starts 2026-11-05 and ends 2026-11-15
+[Native RDKit ECFP4 & Descriptor Featurizer] starts 2026-11-12 and ends 2026-11-22
+[Train-Only PCA & Reducer Pipeline] starts 2026-11-18 and ends 2026-11-26
+
+-- Phase 3: Modeling, Parity & Mid-Defense MVS (FYDP-I) --
+[Dual-Track Classical Baselines (LR, RF, XGB)] starts 2026-11-22 and ends 2026-12-02
+[5-Map VQC, Exact Fidelity QSVC & Ablations] starts 2026-11-26 and ends 2026-12-06
+[PL-Qiskit Parity Gate & Heron Kraus/ZNE Engine] starts 2026-12-02 and ends 2026-12-10
+[25-Test Pytest Suite, SRS, SDS & Test Plan] starts 2026-12-07 and ends 2026-12-17
+[Mid-Defense Evaluation] happens 2026-12-18
+
+-- Phase 4: High-Dimensionality Sweeps & ChemProp (FYDP-II) --
+[Full 428-Mol GPU VQC Sweeps (d=8,12,16,24)] starts 2026-12-22 and ends 2027-01-25
+[ChemProp D-MPNN Deep GNN Integration] starts 2027-01-05 and ends 2027-01-31
+[Multi-Seed Statistical Replication (42,123,456)] starts 2027-01-20 and ends 2027-02-15
+
+-- Phase 5: Live IBM Quantum Hardware & 2nd Target (FYDP-II) --
+[Live IBM Heron QPU Execution (ibm_kingston)] starts 2027-02-10 and ends 2027-03-25
+[Gate G2: Hardware Fidelity Milestone] happens 2027-03-31
+[SARS-CoV-2 Mpro Benchmark & Regime Audit] starts 2027-03-05 and ends 2027-04-10
+[Gate G3: Cross-Target Generalization] happens 2027-04-12
+
+-- Phase 6: Final Thesis & Open-Source Release (FYDP-II) --
+[Final Thesis, Reproducibility Audit & Open House] starts 2027-04-01 and ends 2027-04-16
+[Gate G4: Final FYDP Submission] happens 2027-04-16
+
+@endgantt

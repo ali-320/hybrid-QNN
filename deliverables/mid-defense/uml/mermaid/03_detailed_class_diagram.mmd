@@ -1,0 +1,139 @@
+classDiagram
+    %% Detailed Class Diagram: hybrid_qnn Software Architecture
+    class GateOp {
+        +str name
+        +tuple wires
+        +Any param
+        +__repr__() str
+    }
+
+    class CircuitEngine {
+        +int n_qubits
+        +str encoding
+        +str entanglement
+        +build_encoding_tape(x) list~GateOp~
+        +build_variational_layer(weights) list~GateOp~
+        +simulate_statevector(tape) ndarray
+        +expectation_z0(state) float
+        +compute_parameter_shift_gradient(x, weights) ndarray
+    }
+
+    class VariationalQuantumClassifier {
+        +str encoding
+        +int n_layers
+        +str entanglement
+        +float learning_rate
+        +int max_epochs
+        +ndarray weights_
+        +float scale_
+        +float bias_
+        +fit(X, y) self
+        +predict_proba(X) ndarray
+        +predict(X, threshold) ndarray
+        +save_frozen_checkpoint(path) void
+        +load_frozen_checkpoint(path) self
+    }
+
+    class QuantumKernelClassifier {
+        +str encoding
+        +list c_grid
+        +SVC svc_
+        +compute_fidelity_kernel(X1, X2) ndarray
+        +fit(X_tr, y_tr, X_val, y_val) self
+        +predict_proba(X) ndarray
+        +predict(X) ndarray
+    }
+
+    class NoiseCalibrationProfile {
+        +str backend_name
+        +float t1_us
+        +float t2_us
+        +float error_1q
+        +float error_2q
+        +float readout_error
+        +int shots
+        +heron_default() NoiseCalibrationProfile
+    }
+
+    class ParityValidator {
+        +float tolerance
+        +translate_tape_to_qiskit(tape, n_qubits) QuantumCircuit
+        +verify_endianness_parity(tape, n_qubits) float
+        +assert_parity(tape, n_qubits) bool
+    }
+
+    class KrausNoiseSimulator {
+        +NoiseCalibrationProfile profile
+        +construct_kraus_superoperators() ndarray
+        +simulate_noisy_density_matrix(tape, n_qubits) ndarray
+        +expectation_z0_noisy(rho) float
+    }
+
+    class ZNEExtrapolator {
+        +list noise_scales
+        +fold_unitary_tape(tape, scale) list~GateOp~
+        +invert_readout_error(p_raw, readout_err) float
+        +extrapolate_zero_noise(lambdas, exp_vals) float
+    }
+
+    class QPURuntimeWrapper {
+        +str backend_name
+        +bool dry_run_transpile_only
+        +int max_molecules
+        +transpile_to_heavy_hex(circuit) QuantumCircuit
+        +execute_estimator(circuit, observables) dict
+    }
+
+    class MolecularFeaturizer {
+        +int radius
+        +int n_bits
+        +compute_ecfp4(smiles) ndarray
+        +compute_physicochemical(smiles) dict
+        +check_lipinski(props) bool
+    }
+
+    class FeatureReducer {
+        +str method
+        +int target_dim
+        +StandardScaler scaler_
+        +PCA pca_
+        +fit(X_tr, y_tr) self
+        +transform(X) ndarray
+        +transform_l2(X) ndarray
+    }
+
+    class ClassicalBaselineSuite {
+        +dict models
+        +fit_and_tune(X_tr, y_tr, X_val, y_val) dict
+        +evaluate(X_te, y_te) dict
+    }
+
+    class MetricsEvaluator {
+        +int n_bootstraps
+        +float confidence_level
+        +compute_metrics(y_true, y_prob) dict
+        +compute_stratified_bootstrap_ci(y_true, y_prob) dict
+        +compute_compression_drop(auroc_full, auroc_matched) float
+    }
+
+    class RunManifest {
+        +Path manifest_path
+        +collect_environment_metadata() dict
+        +hash_file_sha256(path) str
+        +write_manifest(config, results, split_info) void
+    }
+
+    CircuitEngine "1" *-- "many" GateOp : compiles into
+    VariationalQuantumClassifier "1" o-- "1" CircuitEngine : drives
+    QuantumKernelClassifier "1" o-- "1" CircuitEngine : evaluates states
+    ParityValidator ..> GateOp : checks parity of tape
+    KrausNoiseSimulator o-- NoiseCalibrationProfile : calibrated by
+    ZNEExtrapolator ..> KrausNoiseSimulator : scales noise
+    QPURuntimeWrapper ..> ParityValidator : requires verified parity
+    FeatureReducer ..> MolecularFeaturizer : consumes features
+    VariationalQuantumClassifier ..> FeatureReducer : consumes scaled d-features
+    QuantumKernelClassifier ..> FeatureReducer : consumes scaled d-features
+    ClassicalBaselineSuite ..> FeatureReducer : evaluates d-D and 2058-D
+    MetricsEvaluator ..> VariationalQuantumClassifier : evaluates predictions
+    MetricsEvaluator ..> ClassicalBaselineSuite : evaluates predictions
+    RunManifest ..> MetricsEvaluator : serializes results

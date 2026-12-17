@@ -1,0 +1,40 @@
+graph TB
+    %% UML Deployment Diagram
+    subgraph Local["Local Development Workstation (x86_64, 16 GB RAM)"]
+        Pkg["hybrid_qnn Python Package<br/>(src/hybrid_qnn/)"]
+        PytestNode["Automated Pytest Suite<br/>(25 Passing Tests, < 25s)"]
+        StatevectorSim["NumPy Statevector Engine<br/>(up to 16 Qubits)"]
+        KrausSim["Kraus Density Matrix Simulator<br/>(n <= 10, 4x4 Choi compression)"]
+        LocalDisk[("Local Storage<br/>data/ & artifacts/")]
+        Pkg --- PytestNode
+        Pkg --- StatevectorSim
+        Pkg --- KrausSim
+        Pkg --- LocalDisk
+    end
+
+    subgraph GPU["Cloud GPU / HPC Cluster (NVIDIA A100 / Colab Pro)"]
+        GpuSim["PennyLane-Lightning-GPU<br/>(Fast C++ Statevector Simulator)"]
+        Sweeps["Large-Scale Parameter Sweeps<br/>(d = 12, 16, 24, 30 Qubits)"]
+        ChemProp["ChemProp D-MPNN<br/>(Message Passing Neural Net)"]
+    end
+
+    subgraph Cloud["IBM Quantum Cloud Platform (Open Plan)"]
+        subgraph Runtime["Qiskit Runtime Service"]
+            Transpiler["Heavy-Hex Transpiler<br/>(ISA Routing & Optimization)"]
+            Estimator["EstimatorV2 Primitive<br/>(Batch Mode, 4096 Shots)"]
+        end
+        subgraph QPU["IBM Heron Processor (ibm_kingston)"]
+            HeronChip["156 Cryogenic Superconducting Qubits<br/>Tunable Couplers, T1=240us, T2=160us"]
+        end
+        Transpiler --> Estimator
+        Estimator --> HeronChip
+    end
+
+    subgraph Remote["External Data Services (EMBL-EBI)"]
+        ChEMBLDB[("ChEMBL 34 REST API<br/>PostgreSQL Bioactivity DB")]
+    end
+
+    ChEMBLDB -.->|HTTPS / REST TLS 1.3| Pkg
+    Local <.->|Git / SSH Transfer| GPU
+    Pkg -.->|Qiskit Runtime HTTPS API| Transpiler
+    Estimator -.->|Mitigated Observables| Pkg

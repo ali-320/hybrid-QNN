@@ -1,0 +1,76 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 12
+skinparam roundcorner 6
+skinparam shadowing false
+skinparam arrowColor #222222
+skinparam nodesep 25
+skinparam ranksep 30
+
+skinparam rectangle {
+  BorderColor #1F3A60
+  BackgroundColor #EBF2FA
+}
+
+skinparam database {
+  BorderColor #2F7F7A
+  BackgroundColor #E6FFFA
+}
+
+skinparam card {
+  BorderColor #B87333
+  BackgroundColor #FFF8F0
+}
+
+title Data Flow Diagram 4.2: Level 1 (Balanced Process & Data Store Decomposition)\nQuantum-Aided Drug Discovery (hybrid_qnn)
+
+card "Researcher (CLI)" as User
+card "ChEMBL REST API" as ChEMBL
+card "IBM Quantum Cloud" as IBMQ
+card "Evaluator / Auditor" as Auditor
+
+database "D1: Raw & Curated Assay Store\n(data/raw/*.json, data/curated/*.csv)" as D1
+database "D2: Split Manifest Store\n(artifacts/splits/*.json)" as D2
+database "D3: Molecular Feature Store\n(data/features/*_full.npz & *_d<k>.npz)" as D3
+database "D4: Frozen Circuit Store\n(artifacts/checkpoints/frozen_vqc_*.json)" as D4
+database "D5: Benchmark & Provenance Store\n(artifacts/tables/*.csv, run_manifest.json)" as D5
+
+rectangle "1.0 Ingest, Curate &\nGroup Split (Stage 1)" as P1
+rectangle "2.0 Extract RDKit ECFP4\n& Descriptors (Stage 2)" as P2
+rectangle "3.0 Fit Train-Only\nFeature Reducer (Stage 3)" as P3
+rectangle "4.0 Train 5-Map VQC,\nQSVC & Ablations (Stage 4)" as P4
+rectangle "5.0 Train Dual-View\nClassical Controls (Stage 5)" as P5
+rectangle "6.0 Verify Parity, Heron\nZNE & QPU Run (Stage 6)" as P6
+rectangle "7.0 Bootstrap Evaluation\n& Provenance Logger" as P7
+
+User --> P1 : "TOML config, target_id, seed"
+P1 <--> ChEMBL : "HTTPS query / JSON assays"
+P1 --> D1 : "Curated SMILES, median pIC50, labels"
+P1 --> D2 : "Zero-leakage train/val/test IDs"
+
+D1 --> P2 : "Canonical SMILES"
+P2 --> D3 : "2048-bit ECFP4 + 10 descriptors"
+
+D2 --> P3 : "Train split indices ONLY"
+D3 --> P3 : "Raw 2058-D array"
+P3 --> D3 : "Scaled [0, pi]^d & unit-L2 arrays"
+
+D3 --> P4 : "Matched d-D views"
+P4 --> D4 : "Frozen weights, scale, bias"
+
+D3 --> P5 : "Full 2058-D & Matched d-D views"
+
+D4 --> P6 : "Frozen VQC checkpoint"
+D3 --> P6 : "X_test (<= 200 mols)"
+P6 <--> IBMQ : "ISA circuit / <Z0> expectations"
+
+P4 --> P7 : "VQC & QSVC test probabilities"
+P5 --> P7 : "Classical 2058-D & d-D probabilities"
+P6 --> P7 : "3-tier ideal/noisy/ZNE expectations"
+P7 --> D5 : "CSV tables, SHA-256 manifest"
+D5 --> User : "Benchmark report & figures"
+D5 --> Auditor : "Provenance & 95% CIs"
+
+@enduml

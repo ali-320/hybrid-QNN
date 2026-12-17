@@ -1,0 +1,50 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam arrowColor #222222
+
+title Quantum Circuit Architecture: 4-Qubit Slice of the L=2 Variational Quantum Classifier (VQC)\nFeature Encoding, Entangling Ladder, Causal Light-Cone, and Calibrated Logistic Readout
+
+package "Quantum State Preparation & Ansatz Topology" {
+  component [Qubit Register\n|0>_q0 ... |0>_q3] as Reg
+  component [Feature Map Encoding Layer U_enc(x)\n(Basis, Angle, Amplitude, IQP, Re-uploading)] as Enc
+  component [Variational Layer 1\nRY(theta_1,j,0), RZ(theta_1,j,1)\nInit ~ N(0, 0.01^2)] as Var1
+  component [Entanglement Layer 1\nLinear Nearest-Neighbor CNOTs\n(q0->q1, q1->q2, q2->q3)] as Ent1
+  component [Variational Layer 2\nRY(theta_2,j,0), RZ(theta_2,j,1)] as Var2
+  component [Entanglement Layer 2\nLinear Nearest-Neighbor CNOTs\n(q0->q1, q1->q2, q2->q3)] as Ent2
+  component [Hermitian Observable Readout\nLocal Pauli <Z_0> on Wire q0] as Meas
+}
+
+package "Classical Post-Processing & Calibration" {
+  component [Calibrated Logistic Readout Head\nP(active | x) = sigmoid(s * <Z_0> + b)] as Readout
+  component [Binary Bioactivity Decision\nActive (pIC50 >= 6.0) if P >= 0.50] as Decision
+}
+
+Reg --> Enc : "|0>^{\otimes n}"
+Enc --> Var1 : "Encoded state |phi(x)>"
+Var1 --> Ent1 : "Rotated state"
+Ent1 --> Var2 : "Entangled state"
+Var2 --> Ent2 : "Rotated state"
+Ent2 --> Meas : "Final state |psi(x, theta)>"
+Meas --> Readout : "<Z_0> in [-1, +1]"
+Readout --> Decision : "P(active) in [0, 1]"
+
+note right of Ent1
+  **Causal Light-Cone Property:**
+  When entanglement="none" under a product map (Angle),
+  wires q1..q_{n-1} exit the light-cone of <Z_0>.
+  Test AUROC drops from 0.668 to 0.585 (-0.084),
+  whereas IQP (entangled in map) stays invariant (0.663 vs 0.658).
+end note
+
+note right of Readout
+  **Convex Logistic Calibration:**
+  s (scale) and b (bias) are fitted strictly on X_train
+  to map bounded expectations [-1, 1] to calibrated probabilities.
+end note
+
+@enduml

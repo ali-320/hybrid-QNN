@@ -1,0 +1,44 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam shadowing false
+skinparam arrowColor #222222
+skinparam nodesep 35
+skinparam ranksep 40
+
+skinparam rectangle {
+  BorderColor #1F3A60
+  BackgroundColor #F7FAFC
+}
+
+skinparam card {
+  BorderColor #B87333
+  BackgroundColor #FFF8F0
+}
+
+title Data Flow Diagram 4.1: Level 0 (System Context)\nQuantum-Aided Drug Discovery (hybrid_qnn)
+
+left to right direction
+
+card "Cheminformatics Researcher /\nCLI User" as User
+card "ChEMBL REST API\n(EMBL-EBI CC-BY-SA 4.0)" as ChEMBL
+card "Scientific Evaluator /\nR&D Auditor" as Auditor
+card "IBM Quantum Cloud\n(Qiskit Runtime / ibm_kingston)" as IBMQ
+
+rectangle "0.0\nhybrid_qnn Hybrid Classical-Quantum\nVirtual Screening System\n(Python 3.11 Package + TOML Config)" as System #EBF2FA
+
+User --> System : "TOML experiment config,\nCLI parameters (--qubits, --epochs, --seed)"
+System --> User : "Ranked predictions, diagnostic plots,\nCSV/Markdown benchmark reports"
+
+System --> ChEMBL : "HTTPS GET (target_chembl_id,\nIC50/EC50, standard_units=nM)"
+ChEMBL --> System : "JSON bioactivity records\n(SMILES, IC50, assay_id, doc_id)"
+
+System --> IBMQ : "ISA-transpiled frozen circuit +\nPauli-Z0 observable (HTTPS / TLS)"
+IBMQ --> System : "Measured <Z0> expectations,\ncalibration snapshot & job_id"
+
+System --> Auditor : "SHA-256 run_manifest.json,\n95% bootstrap CIs & delta metrics"
+
+@enduml

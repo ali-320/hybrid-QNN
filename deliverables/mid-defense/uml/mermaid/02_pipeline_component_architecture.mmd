@@ -1,0 +1,47 @@
+graph TB
+    %% Architectural Component Diagram: 6-Stage Pipe-and-Filter Pipeline
+    subgraph S1["Stage 1: Ingestion & Splitting (ingestion/)"]
+        RawDB[("data/raw/<br/>chembl_target.json")] --> Ingest["chembl_client.py<br/>& curation.py"]
+        Ingest --> CuratedCSV[("data/curated/<br/>target_curated.csv")]
+        CuratedCSV --> Splitter["splits.py<br/>Greedy Group Packer"]
+        Splitter --> SplitJSON[("artifacts/splits/<br/>target_strat_seed.json")]
+    end
+
+    subgraph S23["Stages 2 & 3: Featurization & Selection"]
+        CuratedCSV --> Featurizer["molecular.py<br/>ECFP4 + 10 Descriptors"]
+        Featurizer --> FullNPZ[("data/features/<br/>target_full_features.npz<br/>(2058-D)")]
+        FullNPZ --> Reducer["reducer.py<br/>descriptors_plus_pca<br/>(Train-Only Fit)"]
+        SplitJSON -.->|Train Indices Only| Reducer
+        Reducer --> MatchedNPZ[("data/features/<br/>target_d8_seed.npz<br/>(d-D Matched)")]
+    end
+
+    subgraph Tracks["Parallel Benchmark Tracks"]
+        subgraph TrackA["Track A: Full Classical Control"]
+            FullNPZ --> BaseFull["classical.py<br/>LR, RF, XGBoost (2058-D)"]
+        end
+        subgraph TrackB["Track B: Matched Classical Control"]
+            MatchedNPZ --> BaseMatch["classical.py<br/>LR, RF, XGBoost (d-D)"]
+        end
+        subgraph TrackC["Track C: Quantum Classifiers"]
+            MatchedNPZ --> QEng["circuits.py & vqc.py<br/>5 Encodings VQC"]
+            MatchedNPZ --> QKernel["qsvc.py<br/>Exact Fidelity QSVC"]
+            QEng --> FrozenJSON[("artifacts/checkpoints/<br/>frozen_vqc_target.json")]
+        end
+    end
+
+    subgraph S6["Stage 6: Hardware Parity & Noise Rehearsal"]
+        FrozenJSON --> Parity["parity_and_noise.py<br/>PL-Qiskit Parity Check<br/>Tol <= 1e-6"]
+        Parity --> NoiseZNE["Kraus Density Matrix<br/>& Gate-Folding ZNE"]
+        NoiseZNE --> QPUSubmit["qpu_runtime.py<br/>IBM Heron Cloud QPU<br/>Quota Guard <=200 Mols"]
+    end
+
+    subgraph S7["Evaluation & Provenance"]
+        BaseFull --> Eval["metrics.py & manifest.py<br/>AUROC, F1, MCC + 95% Bootstrap CI<br/>Delta_comp vs Delta_quant"]
+        BaseMatch --> Eval
+        QEng --> Eval
+        QKernel --> Eval
+        NoiseZNE --> Eval
+        QPUSubmit --> Eval
+        Eval --> RunManifest[("artifacts/tables/<br/>run_manifest.json")]
+        Eval --> BenchmarkCSV[("artifacts/tables/<br/>benchmark_results.csv")]
+    end

@@ -1,0 +1,67 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam stateBorderColor #1F3A60
+skinparam stateBackgroundColor #F7FAFC
+skinparam arrowColor #222222
+
+title UML 2.5 Behavioral State Transition Diagram\nQuantum Circuit Checkpoint & Hardware Validation Lifecycle
+
+[*] --> Initialized : instantiate VariationalQuantumClassifier\n[weights ~ N(0, 0.01^2), seed=42]
+
+state Initialized {
+  Initialized : encoding in {basis, angle, amplitude, iqp, reuploading}
+  Initialized : entanglement in {linear, ring, none}
+}
+
+Initialized --> Training : fit(X_train, y_train)\n[mini-batch pi/2 parameter-shift + Adam]
+
+state Training {
+  Training : pre-cache |phi(x_i)> statevectors
+  Training : update rotation weights & fit convex logistic head (s, b)
+}
+
+Training --> Frozen_On_Disk : save_frozen_checkpoint()\n[validation AUROC selected]
+
+state Frozen_On_Disk {
+  Frozen_On_Disk : artifacts/checkpoints/frozen_vqc_<target>.json
+  Frozen_On_Disk : immutable GateOp tape & readout (s, b)
+}
+
+Frozen_On_Disk --> Parity_Rejected : verify_pennylane_qiskit_parity()\n[max |Delta <Z0>| > 1e-6]
+Parity_Rejected : raises ParityVerificationError\nQPU & noise stages blocked
+Parity_Rejected --> [*]
+
+Frozen_On_Disk --> Parity_Verified : verify_pennylane_qiskit_parity()\n[max |Delta <Z0>| <= 1e-6 (8.88e-16)]
+
+state Parity_Verified {
+  Parity_Verified : PennyLane big-endian == Qiskit little-endian
+}
+
+Parity_Verified --> Noise_Rehearsed : run_three_tier_fidelity_rehearsal()\n[n_qubits <= 10, Heron Kraus + ZNE lambda={1,3,5}]
+
+state Noise_Rehearsed {
+  Noise_Rehearsed : Tier 1 Ideal, Tier 2 Raw Noisy, Tier 3 ZNE + Readout Inv
+  Noise_Rehearsed : |Delta AUROC| and MAE(<Z0>) logged
+}
+
+Noise_Rehearsed --> Quota_Blocked : submit_frozen_circuit_to_ibm_qpu()\n[len(X_test) > 200 OR missing token]
+Quota_Blocked : raises ValueError / RuntimeError\n0 QPU seconds consumed
+Quota_Blocked --> [*]
+
+Noise_Rehearsed --> DryRun_Transpiled : submit_frozen_circuit_to_ibm_qpu()\n[dry_run_transpile_only == True]
+DryRun_Transpiled : Qiskit circuits constructed & verified\n0 QPU seconds consumed (Mid-Defense MVS)
+
+Noise_Rehearsed --> QPU_Executed : submit_frozen_circuit_to_ibm_qpu()\n[dry_run == False & len <= 200]
+QPU_Executed : Optimization Level-3 Heavy-Hex ISA\nEstimatorV2 batch job logged (FYDP-II Gate G2)
+
+DryRun_Transpiled --> Provenance_Archived : write_run_manifest()
+QPU_Executed --> Provenance_Archived : write_run_manifest()
+Provenance_Archived : SHA-256 config hash + Git SHA + 95% CIs
+Provenance_Archived --> [*]
+
+@enduml

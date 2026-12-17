@@ -1,0 +1,144 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 12
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam linetype ortho
+skinparam entityBorderColor #1F3A60
+skinparam entityBackgroundColor #FAFCFF
+skinparam arrowColor #333333
+
+title Entity-Relationship & Artifact Schema Diagram (Data Design)\nFile-Based Stage Contracts and Provenance Entities in hybrid_qnn
+
+entity "ExperimentConfig\n(configs/experiment_default.toml)" as Config {
+  * **config_sha256** : char(64) <<PK>>
+  --
+  * project_name : str
+  * primary_seed : int
+  * multi_run_seeds : list[int]
+  * active_pIC50_threshold : float
+  * fit_on_split : str = "train"
+  * core_encodings : list[str]
+  * parity_tolerance : float = 1e-6
+  * max_test_molecules_qpu : int = 200
+}
+
+entity "RawAssayCache\n(data/raw/chembl_<target>.json)" as RawCache {
+  * **activity_index** : int <<PK>>
+  --
+  * target_chembl_id : str
+  * molecule_chembl_id : str
+  * canonical_smiles : str
+  * standard_value : str (nM)
+  * standard_type : str (IC50/EC50)
+  * standard_relation : str (=, >, <)
+  * assay_chembl_id : str
+  * document_chembl_id : str
+}
+
+entity "CuratedCompound\n(data/curated/<target>_curated.csv)" as Curated {
+  * **molecule_chembl_id** : str <<PK>>
+  --
+  * canonical_smiles : str
+  * pIC50_median : float64
+  * label : int64 (0 or 1)
+  * doc_id : str <<GroupKey>>
+  * scaffold_smiles : str <<GroupKey>>
+  * n_measurements : int64
+}
+
+entity "SplitManifest\n(artifacts/splits/<target>_<strat>_seed<s>.json)" as Split {
+  * **split_id** : str <<PK>>
+  --
+  * target_key : str
+  * chembl_id : str
+  * split_strategy : str (document/scaffold)
+  * seed : int
+  * counts : json {train, val, test}
+  * positive_rate : json {train, val, test}
+  * molecule_ids : json {train[], val[], test[]}
+}
+
+entity "FullFeatureArchive\n(data/features/<target>_full_features.npz)" as FullFeat {
+  * **molecule_chembl_id** : str[N] <<PK, FK>>
+  --
+  * ecfp4 : uint8[N, 2048]
+  * descriptors : float32[N, 10]
+  * labels : int64[N]
+  * lipinski_pass : bool[N]
+  * backend : str ("rdkit")
+}
+
+entity "MatchedFeatureView\n(data/features/<target>_d<k>_seed<s>.npz)" as RedFeat {
+  * **view_id** : str <<PK>>
+  --
+  * split_id : str <<FK>>
+  * fit_split : str = "train"
+  * method : str ("descriptors_plus_pca")
+  * n_qubits : int (d in 4..30)
+  * X_train, X_val, X_test : float64[N_s, d] in [0, pi]
+  * X_train_l2, X_val_l2, X_test_l2 : float64[N_s, d]
+  * y_train, y_val, y_test : int64[N_s]
+}
+
+entity "FrozenVQCCheckpoint\n(artifacts/checkpoints/frozen_vqc_<target>.json)" as Ckpt {
+  * **checkpoint_id** : str <<PK>>
+  --
+  * view_id : str <<FK>>
+  * encoding : str
+  * feature_dim : int
+  * n_qubits : int
+  * n_layers : int
+  * entanglement : str
+  * observable : str = "PauliZ(0)"
+  * weights : float64[L, n, 2]
+  * scale : float64
+  * bias : float64
+  * loss_history : float64[E]
+}
+
+entity "BenchmarkResultRow\n(artifacts/tables/<target>_benchmark_results.csv)" as ResRow {
+  * **run_id** : str <<PK, FK>>
+  * **model** : str <<PK>>
+  * **feature_view** : str <<PK>>
+  --
+  * paradigm : str
+  * encoding : str
+  * entanglement : str
+  * params : int
+  * auroc : float64
+  * auroc_ci_low : float64
+  * auroc_ci_high : float64
+  * f1 : float64
+  * mcc : float64
+}
+
+entity "RunManifest\n(artifacts/tables/run_manifest.json)" as Manifest {
+  * **run_id** : str <<PK>>
+  --
+  * config_sha256 : char(64) <<FK>>
+  * checkpoint_id : str <<FK>>
+  * timestamp_utc : timestamptz
+  * git_commit_sha : char(40)
+  * git_dirty : bool
+  * python_version : str
+  * package_versions : json
+  * parity_max_abs_diff : float64
+  * deconvolution_vs_lr : json
+  * fidelity_gap : json
+}
+
+Config ||--o{ Split : "governs ratios & seeds"
+Config ||--o{ Manifest : "hashed by"
+RawCache }|--|| Curated : "deduplicates into"
+Curated ||--|| FullFeat : "1:1 featurized"
+Curated }|--|| Split : "partitioned by group"
+FullFeat ||--o{ RedFeat : "train-only reduced"
+Split ||--o{ RedFeat : "indexes train/val/test"
+RedFeat ||--o{ Ckpt : "trains & freezes"
+Ckpt ||--o{ Manifest : "verified in Stage 6"
+Manifest ||--|{ ResRow : "aggregates 15 models"
+
+@enduml

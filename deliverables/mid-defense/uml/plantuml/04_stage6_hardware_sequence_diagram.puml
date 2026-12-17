@@ -1,0 +1,76 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam roundcorner 4
+skinparam shadowing false
+skinparam sequenceArrowColor #222222
+skinparam sequenceLifeLineBorderColor #1F3A60
+skinparam sequenceLifeLineBackgroundColor #EBF2FA
+skinparam sequenceParticipantBorderColor #1F3A60
+skinparam sequenceParticipantBackgroundColor #F7FAFC
+
+title UML 2.5 Sequence Diagram: Stage 6 Parity Gate, Heron Kraus Rehearsal & Guarded QPU Dispatch
+
+autonumber
+
+actor "Researcher" as User
+participant "run_egfr_benchmark.py\n(CLI Runner)" as Runner
+participant "verify_pennylane_qiskit_parity\n(parity_and_noise.py)" as Parity
+participant "PennyLane / Big-Endian\nStatevector" as PLSim
+participant "Qiskit Little-Endian\nStatevector" as QKSim
+participant "run_three_tier_fidelity\n(Kraus + ZNE)" as ZNE
+participant "submit_frozen_circuit\n(qpu_runtime.py)" as QPUWrap
+participant "IBM Quantum Cloud\n(EstimatorV2)" as IBMQ
+
+User -> Runner: execute benchmark (--qubits 8 --seed 42)
+activate Runner
+
+== Phase 6A: Endianness Statevector Parity Gate ==
+Runner -> Parity: verify_pennylane_qiskit_parity(best_vqc, X_test, atol=1e-6)
+activate Parity
+Parity -> PLSim: evaluate_tape_expectation_z0(tape, big_endian)
+PLSim --> Parity: <Z0>_PL
+Parity -> QKSim: simulate_qiskit_little_endian_expectation_z0(tape)
+QKSim --> Parity: <Z0>_QK
+alt max |<Z0>_PL - <Z0>_QK| > 1e-6
+  Parity --> Runner: raise ParityVerificationError (ABORT)
+else max_diff = 8.88e-16 <= 1e-6
+  Parity --> Runner: ParityReport(passed=True, max_abs_diff=8.88e-16)
+end
+deactivate Parity
+
+== Phase 6B: Calibrated Heron Kraus Noise & ZNE Rehearsal ==
+Runner -> ZNE: run_three_tier_fidelity_rehearsal(best_vqc, X_test, HERON_CALIBRATION)
+activate ZNE
+loop odd noise scales lambda in (1, 3, 5)
+  ZNE -> ZNE: fold_tape_for_zne(G -> G (G_dag G)^k)
+  ZNE -> ZNE: simulate_noisy_expectation_z0(T1=240us, T2=160us, shots=4096)
+  ZNE -> ZNE: apply readout confusion inversion
+end
+ZNE -> ZNE: richardson_extrapolate_zero_noise(scales=[1,3,5])
+note right of ZNE: Observable MAE reduced by 60.9%\n(0.03457 -> 0.01350)\n|Delta AUROC| = 0.0034 <= 0.10
+ZNE --> Runner: FidelityReport(tier1=0.668, tier2=0.665, tier3=0.665)
+deactivate ZNE
+
+== Phase 6C: Quota-Guarded QPU Transpilation / Execution ==
+Runner -> QPUWrap: submit_frozen_circuit_to_ibm_qpu(frozen_vqc_egfr.json, X_test)
+activate QPUWrap
+QPUWrap -> QPUWrap: assert len(X_test) <= 200 (88 <= 200: PASS)
+QPUWrap -> Parity: verify_pennylane_qiskit_parity(X_test[:16])
+Parity --> QPUWrap: passed=True
+alt dry_run_transpile_only == True (Mid-Defense Default)
+  QPUWrap -> QPUWrap: build 88 Qiskit QuantumCircuit instances (0 QPU s billed)
+  QPUWrap --> Runner: Summary(mode="dry_run_verified", n_circuits=88)
+else dry_run_transpile_only == False (FYDP-II Gate G2)
+  QPUWrap -> IBMQ: EstimatorV2.run(ISA pubs, shots=4096, resilience_level=2)
+  IBMQ --> QPUWrap: HardwareExpectations + job_id
+  QPUWrap --> Runner: Summary(mode="ibm_qpu_executed", job_id)
+end
+deactivate QPUWrap
+
+Runner --> User: Save CSV, plots & run_manifest.json
+deactivate Runner
+
+@enduml

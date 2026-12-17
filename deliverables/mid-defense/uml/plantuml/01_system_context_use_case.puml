@@ -1,0 +1,82 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+skinparam defaultFontSize 13
+skinparam roundcorner 6
+skinparam shadowing false
+skinparam packageBorderColor #1F3A60
+skinparam actorBorderColor #222222
+skinparam actorBackgroundColor #EBF2FA
+skinparam usecaseBorderColor #2F7F7A
+skinparam usecaseBackgroundColor #F0F7F6
+skinparam arrowColor #333333
+skinparam nodesep 25
+skinparam ranksep 35
+
+title System Context and UML 2.5 Use Case Diagram\nQuantum-Aided Drug Discovery (hybrid_qnn)
+
+left to right direction
+
+actor "Cheminformatics Researcher /\nDrug Discovery Engineer" as Researcher
+actor "Scientific Evaluator /\nR&D Auditor" as Auditor
+
+package "External Data & Hardware Actors" {
+  actor "ChEMBL REST API\n(EMBL-EBI CC-BY-SA)" as ChEMBL
+  actor "IBM Quantum Cloud\n(ibm_kingston Heron)" as IBMQ
+}
+
+rectangle "hybrid_qnn Hybrid Virtual Screening System" {
+  package "4.1 Ingestion, Curation & Splitting" {
+    usecase "UC-01: Fetch & Cache ChEMBL Bioactivity" as UC01
+    usecase "UC-02: Sanitize SMILES & Median Deduplicate" as UC02
+    usecase "UC-03: Partition & Audit Group Splits\n(Document / Murcko Scaffold)" as UC03
+  }
+
+  package "4.2 Featurization & Train-Only Reduction" {
+    usecase "UC-04: Extract 2048-bit ECFP4 &\n10 RDKit Descriptors" as UC04
+    usecase "UC-05: Fit Train-Only Feature Reducer\n([0, pi] & Unit-L2 Views)" as UC05
+  }
+
+  package "4.3 Quantum & Dual-View Classical Modeling" {
+    usecase "UC-06: Train 5-Map Variational Quantum\nClassifier (VQC) & Save Checkpoint" as UC06
+    usecase "UC-07: Train Fidelity Quantum Kernel\nClassifier (QSVC)" as UC07
+    usecase "UC-08: Run Entanglement-Off &\nEncoding Ablations" as UC08
+    usecase "UC-09: Train Dual-View Classical Controls\n(2058-D vs Matched d-D)" as UC09
+  }
+
+  package "4.4 Hardware Parity, ZNE & Provenance" {
+    usecase "UC-10: Verify PennyLane-Qiskit Parity\n(|Delta <Z0>| <= 1e-6)" as UC10
+    usecase "UC-11: Rehearse Heron Kraus Noise &\nUnitary-Folding ZNE" as UC11
+    usecase "UC-12: Guarded Dispatch to IBM QPU\n(EstimatorV2, <= 200 Mols)" as UC12
+    usecase "UC-13: Compute 95% Bootstrap CIs &\nWrite SHA-256 Run Manifest" as UC13
+  }
+}
+
+Researcher --> UC01
+Researcher --> UC03
+Researcher --> UC04
+Researcher --> UC05
+Researcher --> UC06
+Researcher --> UC07
+Researcher --> UC08
+Researcher --> UC09
+Researcher --> UC11
+Researcher --> UC12
+
+Auditor --> UC03
+Auditor --> UC08
+Auditor --> UC10
+Auditor --> UC13
+
+UC01 --> ChEMBL : HTTPS / JSON
+UC12 --> IBMQ : Qiskit Runtime
+
+UC01 <.. UC02 : <<include>>
+UC02 <.. UC03 : <<include>>
+UC04 <.. UC05 : <<include>>
+UC06 <.. UC08 : <<extend>>
+UC10 <.. UC11 : <<include>>
+UC10 <.. UC12 : <<include>>
+
+@enduml

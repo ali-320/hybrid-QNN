@@ -1,0 +1,389 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{seecs_report}
+\usepackage[section]{placeins}
+
+\begin{document}
+
+\maketitlesheet[Version 1.2]
+  {Software Design Specifications}
+  {FYDP-I Mid Defense}
+
+\setupheaders{Software Design Specifications (SDS)}
+
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+
+% ============================================================================
+\section*{Revision History}
+\addcontentsline{toc}{section}{Revision History}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Document revision history for the Software Design Specifications.}
+\label{tab:sds_rev}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.0cm} Y C{1.2cm}}
+\toprule
+\textbf{Name} & \textbf{Date} & \textbf{Reason For Changes} & \textbf{Version} \\
+\midrule
+Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 02 Nov 2026 & Initial six-stage Pipe-and-Filter package decomposition and stage file contracts in \texttt{src/hybrid\_qnn/}. & 0.1 \\
+Abdul Hadi Asad, Muhammad Hassan Ali & 15 Nov 2026 & Designed greedy group bin-packing split engine (\texttt{splits.py}), RDKit featurizer, and train-only \texttt{descriptors\_plus\_pca} reducer. & 0.2 \\
+Faisal Iqbal, Muhammad Hassan Ali & 26 Nov 2026 & Designed shared \texttt{GateOp} tape, 5-encoding \texttt{VariationalQuantumClassifier} with cached statevectors, and \texttt{QuantumKernelClassifier}. & 0.3 \\
+Muhammad Hassan Ali, Faisal Iqbal & 05 Dec 2026 & Added Qiskit little-endian translator, $10^{-6}$ parity gate, $4\times 4$ Choi Kraus superoperator engine, ZNE folder, and quota-guarded QPU wrapper. & 1.0 \\
+Muhammad Hassan Ali, Abdul Hadi Asad & 12 Dec 2026 & Aligned document structure with NUST SEECS 2023 SDS Template: added Design Methodology, Process Model, Application Evaluation History, and Data Dictionary. & 1.1 \\
+Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 17 Dec 2026 & Final Mid-Defense release: added UML 2.5 Activity, DFD (Levels 0 \& 1), State Transition, Deployment, and Artifact ERD diagrams + CLI/3D UI design (Section~6). & 1.2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{6pt}
+\section*{Application Evaluation History}
+\addcontentsline{toc}{section}{Application Evaluation History}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Action log addressing Proposal Defense evaluation committee feedback.}
+\label{tab:eval_hist}
+\begin{tabularx}{\textwidth}{Y Y}
+\toprule
+\textbf{Comments (by Proposal Defense Committee)} & \textbf{Engineering Action Taken in SDS \& Implementation} \\
+\midrule
+1.\ Expand quantum feature-map coverage beyond the initial three encodings to prevent bias toward a single circuit ansatz. & Expanded \texttt{quantum/circuits.py} (\texttt{SS-4}) to compile all five standard gate-level families (\texttt{basis, angle, amplitude, iqp, reuploading}) over a shared \texttt{GateOp} tape. \\
+2.\ Compare variational circuits against non-variational quantum kernels on identical molecular splits. & Implemented \texttt{QuantumKernelClassifier} (\texttt{quantum/qsvc.py}) computing exact fidelity Gram matrices $K_{ij} = |\langle \phi(x_i)|\phi(x_j)\rangle|^2$ alongside \texttt{VQC}. \\
+3.\ Separate classical dimensionality-compression loss ($2048 \rightarrow d$) from quantum classifier capability. & Designed parallel dual-view tracks in \texttt{baselines/classical.py} (\texttt{SS-5}) evaluating LR, RF, and XGBoost on both $2058$-D and matched $d$-D inputs ($\Delta_{\text{comp}}$ vs.\ $\Delta_{\text{quant}}$). \\
+4.\ Account for IBM Eagle device retirements and protect free-tier QPU minutes while verifying cross-SDK correctness. & Updated calibration profile to active 156-qubit IBM Heron (\texttt{ibm\_kingston}), added a mandatory $10^{-6}$ PennyLane--Qiskit parity gate, and enforced \texttt{dry\_run\_transpile\_only=True} by default. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{14pt}
+\noindent\textbf{Supervised by:} Dr.\ Hashir Moheed Kiani \hfill \textbf{Signature:} \underline{\hspace{3.6cm}} \hfill \textbf{Date:} \underline{\hspace{2.3cm}}
+
+\newpage
+
+% ============================================================================
+\section{Introduction}
+
+\subsection{Project Scope Covered and Module Mapping}
+This Software Design Specifications (SDS) document translates the Software Requirements Specification (SRS Version 1.2, covering \texttt{FR-01}--\texttt{FR-21}, \texttt{EIR-01}--\texttt{EIR-10}, \texttt{NFR-01}--\texttt{NFR-16}, and \texttt{BR-01}--\texttt{BR-08}) into the concrete software architecture, UML 2.5 design models, artifact schemas, data dictionary, and user interfaces of \texttt{hybrid\_qnn}.
+
+At the FYDP-I Mid Defense, \textbf{all eight subpackages across all six pipeline stages} are implemented and verified end-to-end on 607 curated EGFR compounds (\texttt{CHEMBL203}), backed by 25 passing automated \texttt{pytest} checks. Table~\ref{tab:sds_scope} maps each subsystem module to its SRS requirements and current implementation scope.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mapping of \texttt{hybrid\_qnn} subsystems to SRS features and Mid-Defense MVS coverage.}
+\label{tab:sds_scope}
+\begin{tabularx}{\textwidth}{L{3.5cm} L{2.4cm} Y C{1.8cm}}
+\toprule
+\textbf{Subsystem (Package)} & \textbf{SRS Coverage} & \textbf{Design Scope \& Implemented Capabilities} & \textbf{Mid Status} \\
+\midrule
+\texttt{SS-1: ingestion/} & Sec.\ 4.1 (\texttt{FR-01..04, 18}) & Paginated ChEMBL REST client, JSON cache, 35-row fixture, two-tier median $\text{pIC}_{50}$ curation, Murcko scaffolds, seeded group splits, leakage auditor. & Complete (MVS) \\
+\texttt{SS-2: featurization/} & Sec.\ 4.2 (\texttt{FR-05}) & Native RDKit 2048-bit Morgan/ECFP4 generator, 10 physicochemical descriptors, Lipinski RO5 audit, deterministic fallback. & Complete (MVS) \\
+\texttt{SS-3: selection/} & Sec.\ 4.2 (\texttt{FR-06..08, 19}) & Train-only \texttt{StandardScaler}, \texttt{descriptors\_plus\_pca} reducer, $[0,\pi]$ rotation scaling, safe unit-$L_2$ normalizer, class weights. & Complete (MVS) \\
+\texttt{SS-4: quantum/} & Sec.\ 4.3 (\texttt{FR-09..12}) & \texttt{GateOp} tape, 5 feature maps, big-endian tensor statevector engine, cached $\pi/2$ shift \texttt{VQC}, CNOT-off ablations, fidelity \texttt{QSVC}. & Complete (MVS) \\
+\texttt{SS-5: baselines/} & Sec.\ 4.4 (\texttt{FR-13}) & Validation-tuned Logistic Regression, Random Forest, and XGBoost across dual $2058$-D and matched $d$-D views (ChemProp hook for FYDP-II). & Tabular Complete \\
+\texttt{SS-6: hardware/} & Sec.\ 4.5 (\texttt{FR-14..16, 20}) & Qiskit little-endian translator, $10^{-6}$ parity gate, $4\times 4$ Choi Kraus superoperator engine, odd-factor ZNE, quota-guarded QPU wrapper. & Parity+ZNE Complete \\
+\texttt{SS-7: evaluation/} \& \texttt{reproducibility/} & Sec.\ 4.6 (\texttt{FR-17, 21}) & 1,000-sample stratified bootstrap 95\% CIs, learning curves, $\Delta_{\text{comp}}/\Delta_{\text{quant}}$ deconvolution, SHA-256 \texttt{run\_manifest.json}. & Complete (MVS) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Document Organization}
+The remainder of this document follows the NUST SEECS 2023 SDS Template:
+\begin{itemize}
+  \item \textbf{Section 2:} Justifies our Hybrid Functional / Object-Oriented design methodology and Stage-Gated Iterative \& Incremental software process model.
+  \item \textbf{Section 3:} Presents the System Overview, Multi-Tier Deployment Diagram, Pipe-and-Filter Architectural Design, design patterns, and non-functional constraint analysis (scalability, maintainability, extensibility, performance, security, and hardware integration).
+  \item \textbf{Section 4:} Provides formal UML 2.5 and structured Design Models: Class Diagram, Stage 6 Sequence Diagram, End-to-End Activity Diagram, Quantum Circuit Schematic with causal light-cone proof, Behavioral State Transition Diagram, and Level 0 / Level 1 Data Flow Diagrams.
+  \item \textbf{Section 5:} Details Data Design, the Artifact Entity-Relationship Schema Diagram, and the Alphabetical Data Dictionary covering all disk entities, OOP classes, and module functions.
+  \item \textbf{Section 6:} Documents User Interface Design across the CLI benchmark runner, interactive 3D web architecture visualization, and generated diagnostic outputs, with interface objects and actions tables.
+\end{itemize}
+
+% ============================================================================
+\section{Design Methodology and Software Process Model}
+
+\subsection{Design Methodology Justification (Hybrid Functional + Object-Oriented)}
+In accordance with the SEECS SDS guidelines, \texttt{hybrid\_qnn} adopts a \textbf{deliberate Hybrid Functional and Object-Oriented Design (OOD) methodology} tailored to scientific machine-learning pipelines:
+\begin{enumerate}
+  \item \textbf{Stateless Functional Transforms for Data Preparation (Stages 1--3):} Ingestion, SMILES curation, group splitting, and molecular featurization operate over tabular \texttt{pandas.DataFrame} and \texttt{numpy.ndarray} structures. Implementing these stages as pure, stateless functions (\path{curate_bioactivity_records()}, \path{create_grouped_splits()}, \path{build_split_feature_views()}) eliminates hidden in-memory mutation, makes anti-leakage audits mathematically transparent, and maps directly onto balanced Data Flow Diagrams (DFDs).
+  \item \textbf{Object-Oriented Encapsulation for Stateful Estimators \& Value Objects (Stages 4--6):} Quantum classifiers and hardware calibration profiles maintain learned state (variational rotation tensors $\boldsymbol{\theta} \in \mathbb{R}^{L \times n \times 2}$, logistic calibration scalars $(s, b)$, precomputed support vectors, and device $T_1/T_2$ parameters). Modeling \texttt{VariationalQuantumClassifier} and \texttt{QuantumKernelClassifier} as OOP classes conforming to \texttt{scikit-learn}'s \texttt{fit()} / \texttt{predict\_proba()} estimator contract---and \texttt{GateOp} and \texttt{NoiseCalibrationProfile} as frozen \texttt{@dataclass} value objects---enforces immutability of gate tapes, uniform polymorphism across classical and quantum evaluators, and clean JSON checkpoint serialization.
+\end{enumerate}
+
+\subsection{Software Process Model Justification}
+Development follows an \textbf{Iterative, Incremental, and Stage-Gated Process Model} governed by pre-registered scientific invariants (\texttt{configs/experiment\_default.toml}):
+\begin{itemize}
+  \item \textbf{Risk-First Sequencing (Data $\rightarrow$ Controls $\rightarrow$ Simulators $\rightarrow$ Hardware):} Unlike waterfall development where hardware integration occurs blindly at the end, or unconstrained agile sprints where evaluation thresholds drift, each increment locks an immutable stage contract verified by \texttt{pytest} before downstream stages build upon it.
+  \item \textbf{Parallel 3-Member Team Velocity:} Once Stage 1--3 artifact schemas (\texttt{.csv}, \texttt{.json}, \texttt{.npz}) were locked in Increment 1, classical baselines (\texttt{SS-5}), 5-map quantum circuits (\texttt{SS-4}), and Qiskit parity/Kraus noise engines (\texttt{SS-6}) were developed concurrently across feature branches without merge conflicts.
+  \item \textbf{Quota-Safe Hardware Gating:} Four formal gates---\textbf{G1} (Proposal \& Protocol Freeze, Oct 2026), \textbf{Mid-Defense MVS} (Full 6-stage EGFR simulator + Heron ZNE baseline, Dec 2026), \textbf{G2} (Live IBM Heron QPU execution, Mar 2027), and \textbf{G3/G4} ($\text{M}^{\text{pro}}$ generalization \& final thesis, Apr 2027)---ensure live QPU minutes are spent only after all parity and noise-mitigation tests pass offline.
+\end{itemize}
+
+% ============================================================================
+\section{System Overview and Architectural Design}
+
+\subsection{System Context and Multi-Tier Deployment}
+\texttt{hybrid\_qnn} executes across a three-tier physical deployment topology (Figure~\ref{fig:sds_deploy}): (1) a local 16 GB development workstation running curation, classical baselines, 8-to-16 qubit statevectors, $n \le 10$ Kraus density-matrix rehearsal, and the 25-test \texttt{pytest} suite; (2) an accelerated cloud GPU node (Colab Pro / DGX Spark) for 20-to-30 qubit sweeps and ChemProp GNNs; and (3) IBM Quantum Cloud hosting 156-qubit heavy-hex Heron processors (\texttt{ibm\_kingston}) accessed via Qiskit Runtime over TLS 1.3.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth,height=0.52\textheight,keepaspectratio]{../uml/compiled_png/08_system_deployment_diagram.png}
+\caption{UML 2.5 deployment diagram showing local workstation, cloud GPU node, EMBL-EBI ChEMBL server, and IBM Quantum Heron QPU infrastructure.}
+\label{fig:sds_deploy}
+\end{figure}
+
+\subsection{Architectural Design and Software Patterns}
+Figure~\ref{fig:sds_arch} illustrates the modular \textbf{Six-Stage Pipe-and-Filter Architecture}. After Stages 1--3 curate assays, lock disjoint group splits, and fit feature reduction strictly on training indices, execution branches into three parallel evaluation tracks on identical test indices:
+\begin{equation}
+  \Delta_{\text{comp}} = \text{AUROC}_{\text{cls}}(2058) - \text{AUROC}_{\text{cls}}(d), \qquad
+  \Delta_{\text{quant}} = \text{AUROC}_{\text{qml}}(d) - \text{AUROC}_{\text{cls}}(d).
+\end{equation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\textwidth,height=0.76\textheight,keepaspectratio]{../uml/compiled_png/02_pipeline_component_architecture.png}
+\caption{Architectural component diagram of the six-stage Pipe-and-Filter pipeline and dual-view benchmark tracks.}
+\label{fig:sds_arch}
+\end{figure}
+
+Table~\ref{tab:arch_patterns} summarizes the four formal architectural and object-oriented design patterns employed and their engineering rationale.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Software architectural and design patterns applied in \texttt{hybrid\_qnn}.}
+\label{tab:arch_patterns}
+\begin{tabularx}{\textwidth}{L{2.5cm} L{3.6cm} Y L{2.1cm}}
+\toprule
+\textbf{Pattern} & \textbf{Where Applied} & \textbf{Design Justification \& Separation of Concerns} & \textbf{SRS Link} \\
+\midrule
+Pipe-and-Filter & End-to-end Stages 1--6 & Decouples stages through immutable disk artifacts (\texttt{.csv, .npz, .json}); any stage can be re-run or audited independently without notebook state drift. & \texttt{NFR-10}, \texttt{NFR-12} \\
+Strategy Pattern & \path{build_encoding_ops()}, \texttt{VQC}, \texttt{QSVC}, \path{baselines/} & Encapsulates 5 quantum encodings, 3 entanglement topologies, and classical/quantum classifiers behind interchangeable strategy selectors and \texttt{fit}/\path{predict_proba} signatures. & \texttt{FR-09..13}, \texttt{NFR-16} \\
+Intermediate Representation (Adapter/Bridge) & \texttt{GateOp} tuple tape $\rightarrow$ NumPy, PennyLane, Qiskit & Eliminates cross-SDK circuit drift by compiling once to framework-agnostic elementary tuples and translating cleanly to big-endian PennyLane or little-endian Qiskit. & \texttt{FR-09}, \texttt{FR-14} \\
+Guarded Facade & \path{submit_frozen_circuit_to_ibm_qpu()} & Shields benchmark scripts from low-level Qiskit Runtime session setup, ISA pass managers, layout mapping, and enforces parity ($\le 10^{-6}$) and quota ($\le 200$ mols) interlocks. & \texttt{FR-16}, \texttt{NFR-05} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Justification Against Architectural Quality Constraints (Rubric PLO 3)}
+\begin{itemize}
+  \item \textbf{Scalability:} Stage 2 featurization processes molecules linearly ($O(N)$), handling $10^5+$ compounds on CPU. Quantum statevector memory ($O(2^n)$) is decoupled from dataset size via pre-cached encoded states in \texttt{VQC.fit()}, while $d \in [16, 30]$ sweeps scale horizontally onto PennyLane \texttt{lightning.gpu} without code changes.
+  \item \textbf{Maintainability:} All eight subpackages under \texttt{src/hybrid\_qnn/} enforce strict one-way acyclic dependencies (\texttt{ingestion} $\rightarrow$ \texttt{featurization} $\rightarrow$ \texttt{selection} $\rightarrow$ \{\texttt{quantum}, \texttt{baselines}\} $\rightarrow$ \texttt{hardware} $\rightarrow$ \texttt{evaluation}/\texttt{reproducibility}), typed Python 3.11 signatures, and single-source configuration in \texttt{experiment\_default.toml}.
+  \item \textbf{Extensibility:} Adding a new therapeutic target (e.g., $\text{M}^{\text{pro}}$ \texttt{CHEMBL4523583}) requires zero Python code edits---only a TOML target entry. Adding a sixth quantum encoding requires adding one branch in \texttt{build\_encoding\_ops()}, automatically inheriting statevector simulation, Qiskit parity checks, Kraus noise rehearsal, and ZNE folding.
+  \item \textbf{Performance:} Three algorithmic optimizations keep local CPU execution fast: (1) static input statevectors $|\phi(\mathbf{x}_i)\rangle$ are pre-cached once before variational epochs and adjacent $R_Y, R_Z$ gates are fused into a single $2\times 2$ tensor contraction; (2) 8 raw thermal/depolarizing 1Q Kraus operators are compressed via $4\times 4$ Choi matrix eigendecomposition into a single minimal superoperator BLAS multiply; and (3) 2-qubit CNOT depolarizing channels use an exact partial-trace identity ($\frac{1}{4} I_4 \otimes \text{Tr}_{w_0,w_1}(\rho)$), running $30\times$ faster than looping over 15 two-qubit Pauli branches.
+  \item \textbf{Security:} API tokens are read strictly from \texttt{os.environ} at live QPU dispatch time, \texttt{.env} is gitignored, and all model checkpoints use transparent JSON arrays rather than unsafe Python \texttt{pickle} bytecode.
+  \item \textbf{Integration Constraints:} Cross-framework endianness mismatch and free-tier QPU limits are resolved structurally by mandatory pre-flight parity assertions ($|\Delta \langle Z_0\rangle| \le 10^{-6}$) and default \texttt{dry\_run\_transpile\_only=True} execution.
+\end{itemize}
+
+% ============================================================================
+\section{Design Models (UML 2.5 and Structured Models)}
+
+\subsection{Object-Oriented Class and Module Diagram}
+Figure~\ref{fig:sds_class} presents the UML 2.5 Class Diagram detailing the attributes, method signatures, and associations across \texttt{GateOp}, \texttt{VariationalQuantumClassifier}, \texttt{QuantumKernelClassifier}, \texttt{NoiseCalibrationProfile}, \texttt{ParityVerificationError}, and the functional stage modules.
+
+\newpage
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{../uml/compiled_png/03_detailed_class_diagram.png}
+\caption{UML 2.5 class and module interface diagram of the \texttt{hybrid\_qnn} software architecture.}
+\label{fig:sds_class}
+\end{figure}
+\end{landscape}
+
+\subsection{Quantum Circuit Architecture and Causal Light-Cone Proof}
+Given scaled inputs $\tilde{\mathbf{x}} \in [0,\pi]^d$ and unit-$L_2$ vectors $\hat{\mathbf{x}}$, \texttt{circuits.py} builds five encodings: \textbf{Basis} ($X_j$ if $\tilde{x}_j \ge \pi/2$), \textbf{Angle} ($H_j R_Y(\tilde{x}_j)$), \textbf{Amplitude} ($2^n$ state preparation on $n = \lceil \log_2 d \rceil$ qubits), \textbf{IQP} ($H_j R_Z(\tilde{x}_j)$ plus nearest-neighbor $\text{CNOT}_{j,j+1} R_{Z,j+1}(\tilde{x}_j \tilde{x}_{j+1}) \text{CNOT}_{j,j+1}$), and \textbf{Data Re-uploading} ($R_Y(\tilde{x}_j)$ interleaved before every variational layer $\ell \in \{1,\dots,L\}$). Each variational layer applies trainable $R_Y(\theta_{\ell,j,0}), R_Z(\theta_{\ell,j,1})$ initialized from $\mathcal{N}(0, 0.01^2)$ \cite{mcclean2018barren}, followed by linear CNOTs and local $\langle Z_0 \rangle$ logistic readout (Figure~\ref{fig:sds_circuit}).
+
+\textbf{Causal Light-Cone Property.} Under any separable product encoding (such as Angle) with ansatz CNOTs disabled (\texttt{entanglement="none"}), the final state factors as $|\psi\rangle = \bigotimes_{j=0}^{d-1} |\psi_j(\tilde{x}_j)\rangle$, so $\langle \psi | Z_0 \otimes I^{\otimes (d-1)} | \psi \rangle = \langle \psi_0 | Z_0 | \psi_0 \rangle \prod_{j=1}^{d-1} 1$. Thus wires $q_1 \dots q_{d-1}$ fall outside the causal light-cone of $Z_0$, dropping EGFR test AUROC from $0.668$ to $0.585$, whereas IQP (already entangled inside its feature map) remains invariant ($0.663$ vs.\ $0.658$).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.90\textwidth,height=0.58\textheight,keepaspectratio]{../uml/compiled_png/07_quantum_circuit_schematic.png}
+\caption{Four-qubit slice of the $L=2$ VQC showing feature encoding, linear CNOT ladder, causal light-cone property, and calibrated $\langle Z_0 \rangle$ readout.}
+\label{fig:sds_circuit}
+\end{figure}
+
+\subsection{Activity Diagram (End-to-End Pipeline Execution)}
+Figure~\ref{fig:sds_activity} models the complete control and artifact workflow from TOML configuration loading and SHA-256 hashing through Stage 1 curation/leakage auditing, Stage 2--3 train-only reduction, parallel 3-track model training (\texttt{fork}/\texttt{join}), and Stage 6 parity, Heron ZNE, and bootstrap manifest generation.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth,height=0.78\textheight,keepaspectratio]{../uml/compiled_png/05_activity_data_processing_pipeline.png}
+\caption{UML 2.5 activity diagram of the end-to-end hybrid virtual screening and dual-control benchmarking workflow.}
+\label{fig:sds_activity}
+\end{figure}
+
+\subsection{Sequence Diagram (Stage 6 Parity, Noise Rehearsal, and Guarded QPU Dispatch)}
+Figure~\ref{fig:sds_seq} depicts the runtime message sequence and guard conditions (\texttt{alt} and \texttt{loop} fragments) across Phase 6A (PennyLane big-endian vs.\ Qiskit little-endian parity verification), Phase 6B (odd-factor gate folding $\lambda \in \{1,3,5\}$, Kraus evolution, readout inversion, and Richardson extrapolation), and Phase 6C (quota-guarded QPU dry-run vs.\ live \texttt{EstimatorV2} batch dispatch).
+
+\newpage
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.97\linewidth,height=0.82\textheight,keepaspectratio]{../uml/compiled_png/04_stage6_hardware_sequence_diagram.png}
+\caption{UML 2.5 sequence diagram for Stage 6 endianness parity verification, IBM Heron Kraus/ZNE rehearsal, and quota-guarded QPU submission.}
+\label{fig:sds_seq}
+\end{figure}
+\end{landscape}
+
+\subsection{Behavioral State Transition Diagram}
+Figure~\ref{fig:sds_state} specifies the behavioral lifecycle of a quantum classifier checkpoint, explicitly modeling guard transitions into terminal error states (\texttt{Parity\_Rejected} if $|\Delta\langle Z_0\rangle| > 10^{-6}$ and \texttt{Quota\_Blocked} if $N_{\text{test}} > 200$ or token is absent) alongside valid transitions through \texttt{Noise\_Rehearsed}, \texttt{DryRun\_Transpiled}, \texttt{QPU\_Executed}, and \texttt{Provenance\_Archived}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.86\textwidth,height=0.75\textheight,keepaspectratio]{../uml/compiled_png/12_state_transition_checkpoint.png}
+\caption{UML 2.5 behavioral state transition diagram for a VQC checkpoint across training, parity verification, Heron ZNE rehearsal, and QPU execution.}
+\label{fig:sds_state}
+\end{figure}
+
+\subsection{Data Flow Diagrams (Level 0 Context and Level 1 Decomposition)}
+Following SEECS SDS guidelines for leveled and balanced DFDs, Figure~\ref{fig:dfd0} establishes the Level 0 Context boundary between external actors (Researcher, Auditor, ChEMBL REST API, IBM Quantum Cloud) and Process \texttt{0.0}, while Figure~\ref{fig:dfd1} decomposes the system into seven balanced internal processes (\texttt{1.0}--\texttt{7.0}) and five persistent artifact data stores (\texttt{D1}--\texttt{D5}) while preserving all external boundary flows.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\textwidth,height=0.38\textheight,keepaspectratio]{../uml/compiled_png/10_dfd_level0_context.png}
+\caption{Data Flow Diagram 4.1: Level 0 system context diagram.}
+\label{fig:dfd0}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\textwidth,height=0.68\textheight,keepaspectratio]{../uml/compiled_png/11_dfd_level1_pipeline.png}
+\caption{Data Flow Diagram 4.2: Level 1 decomposition into seven processes (\texttt{1.0}--\texttt{7.0}) and five file-backed data stores (\texttt{D1}--\texttt{D5}).}
+\label{fig:dfd1}
+\end{figure}
+
+% ============================================================================
+\section{Data Design and Data Dictionary}
+
+\subsection{Information Domain Transformation and Artifact ERD}
+Rather than introducing an external SQL daemon that complicates reproducibility for external cheminformatics researchers, \texttt{hybrid\_qnn} transforms chemical domain entities into normalized, immutable disk artifacts linked by deterministic identifiers (\texttt{molecule\_chembl\_id}, \texttt{split\_id}, \texttt{config\_sha256}, and \texttt{run\_id}). Figure~\ref{fig:sds_erd} presents the crow's-foot Entity-Relationship \& Artifact Schema Diagram across all nine persistent data entities.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth,height=0.80\textheight,keepaspectratio]{../uml/compiled_png/13_artifact_erd_schema.png}
+\caption{Entity-Relationship and file-contract schema diagram across configuration, assay, split, feature, checkpoint, and provenance entities.}
+\label{fig:sds_erd}
+\end{figure}
+
+\subsection{Alphabetical Data Dictionary}
+In compliance with Section~5.1 of the SEECS SDS Template, Table~\ref{tab:dd_entities} alphabetically catalogs all persistent data entities and attributes, and Table~\ref{tab:dd_code} alphabetically catalogs all OOP classes and primary functional module interfaces with exact parameter and return types.
+
+{\footnotesize
+\begin{longtable}{L{3.5cm} L{4.6cm} L{6.0cm}}
+\caption{Alphabetical Data Dictionary of persistent disk entities and schemas.} \label{tab:dd_entities} \\
+\toprule
+\textbf{Entity (Artifact)} & \textbf{Key Fields \& Data Types} & \textbf{Description \& SRS Traceability} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Entity (Artifact)} & \textbf{Key Fields \& Data Types} & \textbf{Description \& SRS Traceability} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\path{BenchmarkResultRow} \newline (\path{*.csv}) & \texttt{paradigm} (\texttt{str}), \texttt{model} (\texttt{str}), \texttt{feature\_view} (\texttt{str}), \texttt{encoding} (\texttt{str}), \texttt{entanglement} (\texttt{str}), \texttt{params} (\texttt{int}), \texttt{auroc, auroc\_ci\_low, auroc\_ci\_high, f1, mcc} (\texttt{float64}) & Standardized evaluation record for each evaluated classical, quantum kernel, VQC, and ablation model (\texttt{FR-13, FR-17}). \\
+\path{CuratedCompound} \newline (\path{*_curated.csv}) & PK \texttt{molecule\_chembl\_id} (\texttt{str}), \texttt{canonical\_smiles} (\texttt{str}), \texttt{pIC50\_median} (\texttt{float64}), \texttt{label} (\texttt{int64}), \texttt{doc\_id} (\texttt{str}), \texttt{scaffold\_smiles} (\texttt{str}), \texttt{n\_measurements} (\texttt{int64}) & Clean, two-tier median deduplicated compound table; $N=607$ unique EGFR compounds (\texttt{FR-02, FR-03}). \\
+\path{ExperimentConfig} \newline (\path{*.toml}) & PK \texttt{config\_sha256} (\texttt{char(64)}), \texttt{primary\_seed} (\texttt{int}), \texttt{targets} (\texttt{dict}), \texttt{splits} (\texttt{dict}), \texttt{quantum} (\texttt{dict}), \texttt{hardware} (\texttt{dict}) & Pre-registered declarative TOML protocol governing all stages (\texttt{NFR-08, NFR-11}). \\
+\path{FrozenVQCCheckpoint} \newline (\path{frozen_vqc_*.json}) & \texttt{encoding} (\texttt{str}), \texttt{feature\_dim} (\texttt{int}), \texttt{n\_qubits} (\texttt{int}), \texttt{n\_layers} (\texttt{int}), \texttt{entanglement} (\texttt{str}), \texttt{weights} (\texttt{float64[L,n,2]}), \texttt{scale, bias} (\texttt{float64}), \texttt{loss\_history} (\texttt{list[float]}) & Immutable serialized VQC parameters and affine readout head passed to Stage 6 Qiskit parity \& ZNE (\texttt{FR-10, FR-14}). \\
+\path{FullFeatureArchive} \newline (\path{*_full_features.npz}) & \texttt{molecule\_ids} (\texttt{str[N]}), \texttt{ecfp4} (\texttt{uint8[N,2048]}), \texttt{descriptors} (\texttt{float32[N,10]}), \texttt{labels} (\texttt{int64[N]}), \texttt{lipinski\_pass} (\texttt{bool[N]}), sidecar \path{.meta.json} & Complete 2058-D classical representation and Lipinski RO5 audit flags (\texttt{FR-05}). \\
+\path{MatchedFeatureView} \newline (\path{*_d<k>_seed<s>.npz}) & \texttt{X\_train, X\_val, X\_test} (\texttt{float64[Ns,d]} $\in [0,\pi]$), \texttt{X\_*\_l2} (\texttt{float64[Ns,d]} unit norm), \texttt{y\_*} (\texttt{int64[Ns]}), sidecar \path{.selector.json} & Train-only reduced quantum and matched-classical inputs (\texttt{FR-06, FR-07, NFR-09}). \\
+\path{QPURunLog} \newline (\path{qpu_*.json}) & \texttt{mode} (\texttt{str}), \texttt{timestamp\_utc} (\texttt{str}), \texttt{parity\_max\_abs\_diff} (\texttt{float}), \texttt{backend\_name} (\texttt{str?}), \texttt{job\_id} (\texttt{str?}), \texttt{shots} (\texttt{int}), \texttt{expectations\_hw} (\texttt{list[float]?}) & Stage 6 dry-run transpilation or live IBM Heron \texttt{EstimatorV2} execution log (\texttt{FR-16}). \\
+\path{RawAssayCache} \newline (\path{chembl*.json}) & \texttt{target\_chembl\_id} (\texttt{str}), \texttt{count} (\texttt{int}), \texttt{activities} (\texttt{list[dict]}: SMILES, \texttt{standard\_value}, \texttt{standard\_relation}, \texttt{assay\_chembl\_id}, \texttt{document\_chembl\_id}) & Cached raw ChEMBL REST payload enabling offline deterministic replay (\texttt{FR-01}). \\
+\path{RunManifest} \newline (\path{run_manifest.json}) & PK \texttt{run\_id} (\texttt{str}), \texttt{timestamp\_utc} (\texttt{str}), \texttt{config\_sha256} (\texttt{char(64)}), \texttt{git\_commit\_sha} (\texttt{char(40)}), \texttt{package\_versions} (\texttt{dict}), \texttt{metrics} (\texttt{dict}) & Cryptographic provenance log for end-to-end reproducibility (\texttt{FR-17, NFR-08}). \\
+\path{SplitManifest} \newline (\path{splits/*.json}) & \texttt{target\_key} (\texttt{str}), \texttt{split\_strategy} (\texttt{str}), \texttt{seed} (\texttt{int}), \texttt{counts} (\texttt{dict}), \texttt{positive\_rate} (\texttt{dict}), \texttt{molecule\_ids} (\texttt{dict[str, list[str]]}) & Disjoint publication or scaffold split indices locked before Stage 3 (\texttt{FR-04, BR-01}). \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{L{4.5cm} L{4.8cm} L{4.8cm}}
+\caption{Alphabetical Data Dictionary of OOP classes and functional module interfaces.} \label{tab:dd_code} \\
+\toprule
+\textbf{Class / Function} & \textbf{Attributes / Signature \& Parameters} & \textbf{Responsibility \& Return} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Class / Function} & \textbf{Attributes / Signature \& Parameters} & \textbf{Responsibility \& Return} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\path{audit_split_leakage} & \texttt{(curated\_df: DataFrame, split\_manifest: dict) -> None} & Asserts zero molecule or group ID overlap across train/val/test (\path{splits.py}). \\
+\path{build_encoding_ops} & \texttt{(encoding: str, x: ndarray, n\_qubits: int) -> list[GateOp]} & Emits elementary gates for \texttt{basis, angle, amplitude, iqp, reuploading}. \\
+\path{build_qiskit_circuit_from_tape} & \texttt{(tape: Sequence[GateOp], n\_qubits: int) -> QuantumCircuit} & Translates \texttt{GateOp} tape to Qiskit little-endian circuit with transposed amplitude prep. \\
+\path{build_split_feature_views} & \texttt{(feature\_bundle: dict, split\_manifest: dict, n\_qubits: int, method: str, seed: int) -> dict} & Fits train-only scalers/PCA and returns full $2058$-D, $[0,\pi]^d$, and unit-$L_2$ views. \\
+\path{compute_metrics_with_bootstrap_ci} & \texttt{(y\_true: ndarray, y\_prob: ndarray, n\_resamples: int = 1000, seed: int = 42) -> dict} & Computes AUROC, F1, MCC and 95\% stratified bootstrap CIs (\path{metrics.py}). \\
+\path{create_grouped_splits} & \texttt{(curated\_df: DataFrame, split\_strategy: str, ratios: tuple, seed: int) -> dict} & Seeded greedy bin-packing of intact \texttt{doc\_id} or scaffold groups (\path{splits.py}). \\
+\path{curate_bioactivity_records} & \texttt{(raw\_records: list[dict], active\_pIC50\_threshold: float = 6.0) -> DataFrame} & Filters exact nM assays, sanitizes SMILES, computes two-tier median $\text{pIC}_{50}$ \& scaffolds. \\
+\path{decompose_compression_and_quantum_effects} & \texttt{(auroc\_classical\_full: float, auroc\_classical\_reduced: float, auroc\_vqc\_reduced: float) -> dict} & Computes orthogonal $\Delta_{\text{comp}}$, $\Delta_{\text{quant}}$, and $\Delta_{\text{e2e}}$ deltas (\path{metrics.py}). \\
+\path{featurize_curated_molecules} & \texttt{(curated\_df: DataFrame, morgan\_radius: int = 2, morgan\_nbits: int = 2048) -> dict} & Computes RDKit ECFP4 bit matrices, 10 descriptors, and Lipinski RO5 flags. \\
+\path{fetch_chembl_activities} & \texttt{(target\_chembl\_id: str, max\_records: int, cache\_path: Path) -> list[dict]} & Queries paginated ChEMBL REST API with deterministic local JSON caching. \\
+\path{fold_tape_for_zne} & \texttt{(tape: Sequence[GateOp], scale\_factor: int) -> list[GateOp]} & Unitary gate folding $G \mapsto G(G^\dagger G)^k$ for odd $\lambda = 2k+1$ (\path{parity_and_noise.py}). \\
+\path{GateOp} (\emph{frozen dataclass}) & Attributes: \texttt{name: str}, \texttt{wires: tuple[int,...]}, \texttt{param: float|tuple|None} & Immutable intermediate representation of elementary quantum operations (\path{circuits.py}). \\
+\path{NoiseCalibrationProfile} (\emph{frozen dataclass}) & Attributes: \texttt{backend\_name: str}, \texttt{t1\_us, t2\_us, gate\_time\_1q\_ns, gate\_time\_2q\_ns, error\_1q, error\_2q, readout\_error: float} & Immutable superconducting device calibration snapshot (defaults to IBM Heron r2). \\
+\path{ParityVerificationError} & Inherits \texttt{RuntimeError} & Exception blocking Stage 6 noise/QPU runs when $|\Delta\langle Z_0\rangle| > 10^{-6}$. \\
+\path{QuantumKernelClassifier} (\emph{class}) & Attributes: \texttt{encoding, c\_grid, best\_c\_, svc\_, psi\_train\_}; Methods: \texttt{fit(X\_tr, y\_tr, X\_val, y\_val)}, \texttt{predict\_proba(X)}, \texttt{metadata()} & Exact fidelity quantum kernel SVM tuned over validation AUROC (\path{qsvc.py}). \\
+\path{run_classical_control_suite} & \texttt{(feature\_views: dict, models: tuple, n\_bootstrap: int, seed: int) -> dict} & Trains \& tunes LR, RF, XGBoost on both $2058$-D and matched $d$-D views (\path{classical.py}). \\
+\path{run_three_tier_fidelity_rehearsal} & \texttt{(vqc: VQC, X\_test: ndarray, y\_test: ndarray, profile: NoiseCalibrationProfile, shots: int, zne\_scales: tuple) -> dict} & Executes parity gate + Ideal, Raw Heron Noisy, and ZNE+Readout-Mitigated tiers. \\
+\path{submit_frozen_circuit_to_ibm_qpu} & \texttt{(frozen\_checkpoint\_path: Path, X\_test\_subset: ndarray, dry\_run\_transpile\_only: bool = True) -> dict} & Quota-guarded Level-3 ISA transpiler and \texttt{EstimatorV2} QPU dispatcher (\path{qpu_runtime.py}). \\
+\path{VariationalQuantumClassifier} (\emph{class}) & Attributes: \texttt{encoding, n\_layers, entanglement, weights\_, scale\_, bias\_, loss\_history\_}; Methods: \texttt{fit()}, \texttt{predict\_proba()}, \path{parameter_shift_gradients()}, \path{save_frozen_checkpoint()}, \path{from_frozen_checkpoint()} & Barren-plateau-aware VQC with pre-cached encoded states, exact $\pi/2$ parameter-shift gradients, Adam optimizer, and convex logistic calibration (\path{vqc.py}). \\
+\path{verify_pennylane_qiskit_parity} & \texttt{(frozen\_checkpoint: dict|VQC, X\_check: ndarray, atol: float = 1e-6) -> dict} & Compares PennyLane big-endian vs.\ Qiskit little-endian $\langle Z_0\rangle$ across test molecules. \\
+\path{write_run_manifest} & \texttt{(output\_path: Path, stage: str, seed: int, metrics\_summary: dict) -> dict} & Writes SHA-256 config hash, Git SHA, versions, and metrics to \path{run_manifest.json}. \\
+\end{longtable}
+}
+
+% ============================================================================
+\section{User Interface Design}
+
+Because \texttt{hybrid\_qnn} is a scientific benchmarking and cheminformatics research framework rather than a consumer CRUD web site, user interaction is purposefully designed around three transparent, reproducible interfaces: (1) the Command-Line Benchmark \& Verification Runner, (2) the Interactive 3D Web Architecture Explorer (\url{https://ali-320.github.io/TechThree/architecture2.html}), and (3) Automated Diagnostic Visual \& Markdown Report Dashboards.
+
+\subsection{Interface Views and Screen Output Images}
+
+\subsubsection{CLI Benchmark and Verification Console Interface}
+Users invoke \texttt{scripts/run\_egfr\_benchmark.py} or \texttt{pytest} from a terminal. The CLI emits structured stage-completion telemetry and writes audited outputs without manual GUI clicks:
+\begin{lstlisting}[language=bash]
+$ .\coding\.venv\Scripts\python.exe coding/scripts/run_egfr_benchmark.py --qubits 8 --epochs 12 --seed 42
+[Stage 1-3] Curated 607 EGFR molecules -> splits {'train': 428, 'val': 91, 'test': 88} (d=8 qubits)
+[Stage 5]   Completed dual-view classical control suite (LR, RF, XGBoost)
+[Stage 4]   Completed QSVC + 5-encoding VQC + entanglement ablations (frozen=angle)
+[Stage 6]   Running <=1e-6 Qiskit parity check & 3-tier Heron ZNE rehearsal on 88 test molecules...
+Benchmark complete: {'run_id': '20261207T045145Z_f8dce054', 'parity_max_diff': 8.88e-16, ...}
+\end{lstlisting}
+
+\subsubsection{Diagnostic Visual Report Views}
+Figure~\ref{fig:sds_ui_diag} shows the three-panel diagnostic dashboard automatically generated by the CLI runner (\texttt{artifacts/tables/egfr\_diagnostic\_figure.png}), presenting (a) 15-model AUROC comparison with 95\% bootstrap confidence intervals, (b) Objective O3 sample-efficiency curves across $\{10, 25, 50, 100\%\}$ training fractions, and (c) IBM Heron noise rehearsal vs.\ ZNE probability recovery.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/egfr_diagnostic_figure.png}
+\caption{Generated diagnostic report view (\texttt{egfr\_diagnostic\_figure.png}) emitted by the CLI runner after Stage 6 completion.}
+\label{fig:sds_ui_diag}
+\end{figure}
+
+\subsection{Interface Objects and Actions}
+Table~\ref{tab:ui_objects} specifies the user interface objects, controls/flags, user actions, and deterministic system feedback across all three views.
+
+\begin{table}[H]
+\centering
+\small
+\caption{User interface objects, actions, and system feedback specifications.}
+\label{tab:ui_objects}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{3.4cm} Y L{1.7cm}}
+\toprule
+\textbf{Interface View} & \textbf{Objects / Controls} & \textbf{User Actions \& System Feedback Response} & \textbf{SRS Link} \\
+\midrule
+CLI Benchmark Runner (\path{run_egfr_benchmark.py}) & Flags: \texttt{-{}-offline-fixture}, \texttt{-{}-qubits}, \texttt{-{}-epochs}, \texttt{-{}-seed}; Config: \path{experiment_default.toml} & User executes CLI command $\rightarrow$ System validates qubit bounds $[2,30]$, logs stage banners, blocks execution on any leakage or parity failure, and prints output paths for CSV, Markdown, PNG, and \path{run_manifest.json}. & \texttt{EIR-01}, \texttt{FR-18..20} \\
+CLI Verification Harness (\texttt{pytest}) & \texttt{-v}, \texttt{-k <filter>}, 5 test modules (\texttt{TC-01}--\texttt{TC-25}) & User runs \texttt{pytest coding/tests/ -v} $\rightarrow$ System executes 25 offline chemical and mathematical invariant checks in \path{tmp_path} isolation and prints per-test \texttt{PASSED}/\texttt{FAILED} diagnostics in $<25\text{ s}$. & \texttt{NFR-01}, \texttt{NFR-09} \\
+Interactive 3D Architecture Web UI (\path{architecture2.html}) & WebGL 3D stage nodes (Stages 1--6), orbit/zoom camera controls, stage inspector cards & User orbits, zooms, or clicks any pipeline stage node in browser $\rightarrow$ Interface highlights upstream/downstream artifact pipes, displays stage schemas, and visualizes the classical-to-quantum funnel. & \texttt{EIR-03} \\
+Diagnostic Report \& Manifest Output (\path{artifacts/tables/}) & \path{egfr_benchmark_report.md}, \texttt{*.csv}, \texttt{*.png}, \path{run_manifest.json} & Evaluator opens Markdown/PNG report or JSON manifest $\rightarrow$ Inspects 95\% bootstrap CIs, $\Delta_{\text{comp}}$/$\Delta_{\text{quant}}$ deconvolution, $8.88\times 10^{-16}$ parity proof, and SHA-256 config provenance. & \texttt{EIR-02}, \texttt{FR-17} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
