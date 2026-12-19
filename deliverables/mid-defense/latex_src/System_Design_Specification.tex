@@ -33,24 +33,24 @@ Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 02 Nov 2026 & Initial six-s
 Abdul Hadi Asad, Muhammad Hassan Ali & 15 Nov 2026 & Designed greedy group bin-packing split engine (\texttt{splits.py}), RDKit featurizer, and train-only \texttt{descriptors\_plus\_pca} reducer. & 0.2 \\
 Faisal Iqbal, Muhammad Hassan Ali & 26 Nov 2026 & Designed shared \texttt{GateOp} tape, 5-encoding \texttt{VariationalQuantumClassifier} with cached statevectors, and \texttt{QuantumKernelClassifier}. & 0.3 \\
 Muhammad Hassan Ali, Faisal Iqbal & 05 Dec 2026 & Added Qiskit little-endian translator, $10^{-6}$ parity gate, $4\times 4$ Choi Kraus superoperator engine, ZNE folder, and quota-guarded QPU wrapper. & 1.0 \\
-Muhammad Hassan Ali, Abdul Hadi Asad & 12 Dec 2026 & Aligned document structure with NUST SEECS 2023 SDS Template: added Design Methodology, Process Model, Application Evaluation History, and Data Dictionary. & 1.1 \\
+Muhammad Hassan Ali, Abdul Hadi Asad & 12 Dec 2026 & Aligned document structure with NUST SEECS 2023 SDS Template: added Design Methodology, Process Model, Post-Proposal Design Evolutions, and Data Dictionary. & 1.1 \\
 Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 17 Dec 2026 & Final Mid-Defense release: added UML 2.5 Activity, DFD (Levels 0 \& 1), State Transition, Deployment, and Artifact ERD diagrams + CLI/3D UI design (Section~6). & 1.2 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \vspace{6pt}
-\section*{Application Evaluation History}
-\addcontentsline{toc}{section}{Application Evaluation History}
+\section*{Post-Proposal Design Evolutions}
+\addcontentsline{toc}{section}{Post-Proposal Design Evolutions}
 
 \begin{table}[H]
 \centering
 \small
-\caption{Action log addressing Proposal Defense evaluation committee feedback.}
+\caption{Self-initiated architectural and scientific refinements added after the Proposal stage.}
 \label{tab:eval_hist}
 \begin{tabularx}{\textwidth}{Y Y}
 \toprule
-\textbf{Comments (by Proposal Defense Committee)} & \textbf{Engineering Action Taken in SDS \& Implementation} \\
+\textbf{Design Refinement Area} & \textbf{Engineering Action Taken in SDS \& Implementation} \\
 \midrule
 1.\ Expand quantum feature-map coverage beyond the initial three encodings to prevent bias toward a single circuit ansatz. & Expanded \texttt{quantum/circuits.py} (\texttt{SS-4}) to compile all five standard gate-level families (\texttt{basis, angle, amplitude, iqp, reuploading}) over a shared \texttt{GateOp} tape. \\
 2.\ Compare variational circuits against non-variational quantum kernels on identical molecular splits. & Implemented \texttt{QuantumKernelClassifier} (\texttt{quantum/qsvc.py}) computing exact fidelity Gram matrices $K_{ij} = |\langle \phi(x_i)|\phi(x_j)\rangle|^2$ alongside \texttt{VQC}. \\
@@ -59,9 +59,6 @@ Muhammad Hassan Ali, Faisal Iqbal, Abdul Hadi Asad & 17 Dec 2026 & Final Mid-Def
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\vspace{14pt}
-\noindent\textbf{Supervised by:} Dr.\ Hashir Moheed Kiani \hfill \textbf{Signature:} \underline{\hspace{3.6cm}} \hfill \textbf{Date:} \underline{\hspace{2.3cm}}
 
 \newpage
 
@@ -88,7 +85,7 @@ At the FYDP-I Mid Defense, \textbf{all eight subpackages across all six pipeline
 \texttt{SS-4: quantum/} & Sec.\ 4.3 (\texttt{FR-09..12}) & \texttt{GateOp} tape, 5 feature maps, big-endian tensor statevector engine, cached $\pi/2$ shift \texttt{VQC}, CNOT-off ablations, fidelity \texttt{QSVC}. & Complete (MVS) \\
 \texttt{SS-5: baselines/} & Sec.\ 4.4 (\texttt{FR-13}) & Validation-tuned Logistic Regression, Random Forest, and XGBoost across dual $2058$-D and matched $d$-D views (ChemProp hook for FYDP-II). & Tabular Complete \\
 \texttt{SS-6: hardware/} & Sec.\ 4.5 (\texttt{FR-14..16, 20}) & Qiskit little-endian translator, $10^{-6}$ parity gate, $4\times 4$ Choi Kraus superoperator engine, odd-factor ZNE, quota-guarded QPU wrapper. & Parity+ZNE Complete \\
-\texttt{SS-7: evaluation/} \& \texttt{reproducibility/} & Sec.\ 4.6 (\texttt{FR-17, 21}) & 1,000-sample stratified bootstrap 95\% CIs, learning curves, $\Delta_{\text{comp}}/\Delta_{\text{quant}}$ deconvolution, SHA-256 \texttt{run\_manifest.json}. & Complete (MVS) \\
+\texttt{SS-7: evaluation/} \& \texttt{reproducibility/} & Sec.\ 4.6 (\texttt{FR-17, 21}) & 1,000-sample stratified bootstrap 95\% CIs, low-data regime learning curves \cite{caro2022generalization}, $\Delta_{\text{comp}}/\Delta_{\text{quant}}$ deconvolution, SHA-256 \texttt{run\_manifest.json}. & Complete (MVS) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -197,6 +194,8 @@ Figure~\ref{fig:sds_class} presents the UML 2.5 Class Diagram detailing the attr
 Given scaled inputs $\tilde{\mathbf{x}} \in [0,\pi]^d$ and unit-$L_2$ vectors $\hat{\mathbf{x}}$, \texttt{circuits.py} builds five encodings: \textbf{Basis} ($X_j$ if $\tilde{x}_j \ge \pi/2$), \textbf{Angle} ($H_j R_Y(\tilde{x}_j)$), \textbf{Amplitude} ($2^n$ state preparation on $n = \lceil \log_2 d \rceil$ qubits), \textbf{IQP} ($H_j R_Z(\tilde{x}_j)$ plus nearest-neighbor $\text{CNOT}_{j,j+1} R_{Z,j+1}(\tilde{x}_j \tilde{x}_{j+1}) \text{CNOT}_{j,j+1}$), and \textbf{Data Re-uploading} ($R_Y(\tilde{x}_j)$ interleaved before every variational layer $\ell \in \{1,\dots,L\}$). Each variational layer applies trainable $R_Y(\theta_{\ell,j,0}), R_Z(\theta_{\ell,j,1})$ initialized from $\mathcal{N}(0, 0.01^2)$ \cite{mcclean2018barren}, followed by linear CNOTs and local $\langle Z_0 \rangle$ logistic readout (Figure~\ref{fig:sds_circuit}).
 
 \textbf{Causal Light-Cone Property.} Under any separable product encoding (such as Angle) with ansatz CNOTs disabled (\texttt{entanglement="none"}), the final state factors as $|\psi\rangle = \bigotimes_{j=0}^{d-1} |\psi_j(\tilde{x}_j)\rangle$, so $\langle \psi | Z_0 \otimes I^{\otimes (d-1)} | \psi \rangle = \langle \psi_0 | Z_0 | \psi_0 \rangle \prod_{j=1}^{d-1} 1$. Thus wires $q_1 \dots q_{d-1}$ fall outside the causal light-cone of $Z_0$, dropping EGFR test AUROC from $0.668$ to $0.585$, whereas IQP (already entangled inside its feature map) remains invariant ($0.663$ vs.\ $0.658$).
+
+\textbf{Compact Parameterization for the Low-Data Regime.} Restricting the variational ansatz to $L=2$ shallow layers bounds trainable gate count to $T = 2nL$ ($32$ rotation gates plus $2$ affine readout scalars at $n=8$, or $12+2=14$ under 3-qubit amplitude encoding). By the quantum generalization bound of Caro et al.\ \cite{caro2022generalization}, expected generalization error scales as $\mathcal{O}(\sqrt{T/N})$---tightening to $\mathcal{O}(\sqrt{K/N})$ when only $K \ll T$ gates move substantially from near-identity initialization---grounding our architectural hypothesis that shallow VQCs can generalize competitively in low-data regimes ($\{10, 25, 50, 100\%\}$ of \texttt{train}).
 
 \begin{figure}[!htbp]
 \centering
@@ -327,6 +326,7 @@ In compliance with Section~5.1 of the SEECS SDS Template, Table~\ref{tab:dd_enti
 \path{QuantumKernelClassifier} (\emph{class}) & Attributes: \texttt{encoding, c\_grid, best\_c\_, svc\_, psi\_train\_}; Methods: \texttt{fit(X\_tr, y\_tr, X\_val, y\_val)}, \texttt{predict\_proba(X)}, \texttt{metadata()} & Exact fidelity quantum kernel SVM tuned over validation AUROC (\path{qsvc.py}). \\
 \path{run_classical_control_suite} & \texttt{(feature\_views: dict, models: tuple, n\_bootstrap: int, seed: int) -> dict} & Trains \& tunes LR, RF, XGBoost on both $2058$-D and matched $d$-D views (\path{classical.py}). \\
 \path{run_three_tier_fidelity_rehearsal} & \texttt{(vqc: VQC, X\_test: ndarray, y\_test: ndarray, profile: NoiseCalibrationProfile, shots: int, zne\_scales: tuple) -> dict} & Executes parity gate + Ideal, Raw Heron Noisy, and ZNE+Readout-Mitigated tiers. \\
+\path{stratified_train_fraction_indices} & \texttt{(y\_train: ndarray, fraction: float, seed: int = 42) -> ndarray} & Generates stratified $\{10, 25, 50, 100\%\}$ low-data sub-samples testing $\mathcal{O}(\sqrt{T/N})$ few-data generalization \cite{caro2022generalization} (\path{metrics.py}). \\
 \path{submit_frozen_circuit_to_ibm_qpu} & \texttt{(frozen\_checkpoint\_path: Path, X\_test\_subset: ndarray, dry\_run\_transpile\_only: bool = True) -> dict} & Quota-guarded Level-3 ISA transpiler and \texttt{EstimatorV2} QPU dispatcher (\path{qpu_runtime.py}). \\
 \path{VariationalQuantumClassifier} (\emph{class}) & Attributes: \texttt{encoding, n\_layers, entanglement, weights\_, scale\_, bias\_, loss\_history\_}; Methods: \texttt{fit()}, \texttt{predict\_proba()}, \path{parameter_shift_gradients()}, \path{save_frozen_checkpoint()}, \path{from_frozen_checkpoint()} & Barren-plateau-aware VQC with pre-cached encoded states, exact $\pi/2$ parameter-shift gradients, Adam optimizer, and convex logistic calibration (\path{vqc.py}). \\
 \path{verify_pennylane_qiskit_parity} & \texttt{(frozen\_checkpoint: dict|VQC, X\_check: ndarray, atol: float = 1e-6) -> dict} & Compares PennyLane big-endian vs.\ Qiskit little-endian $\langle Z_0\rangle$ across test molecules. \\
@@ -353,7 +353,7 @@ Benchmark complete: {'run_id': '20261207T045145Z_f8dce054', 'parity_max_diff': 8
 \end{lstlisting}
 
 \subsubsection{Diagnostic Visual Report Views}
-Figure~\ref{fig:sds_ui_diag} shows the three-panel diagnostic dashboard automatically generated by the CLI runner (\texttt{artifacts/tables/egfr\_diagnostic\_figure.png}), presenting (a) 15-model AUROC comparison with 95\% bootstrap confidence intervals, (b) Objective O3 sample-efficiency curves across $\{10, 25, 50, 100\%\}$ training fractions, and (c) IBM Heron noise rehearsal vs.\ ZNE probability recovery.
+Figure~\ref{fig:sds_ui_diag} shows the three-panel diagnostic dashboard automatically generated by the CLI runner (\texttt{artifacts/tables/egfr\_diagnostic\_figure.png}), presenting (a) 15-model AUROC comparison with 95\% bootstrap confidence intervals, (b) Objective O3 low-data regime sample-efficiency curves across $\{10, 25, 50, 100\%\}$ training fractions evaluating the few-data generalization hypothesis \cite{caro2022generalization}, and (c) IBM Heron noise rehearsal vs.\ ZNE probability recovery.
 
 \begin{figure}[!htbp]
 \centering
